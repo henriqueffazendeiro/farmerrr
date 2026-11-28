@@ -21,13 +21,16 @@
   .prizeDueTitle { font-size: 36px; }
 }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.stat { min-width: 0; border: 0; border-radius: var(--radius-ui); padding: 16px; background: #141417; }
+.stat { display: block; width: 100%; min-width: 0; border: 0; border-radius: var(--radius-ui); padding: 16px; background: #141417; color: inherit; text-align: left; }
+button.stat { cursor: pointer; transition: background-color 150ms; }
+button.stat:hover { background: #1a1a1e; }
+.stat:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .statLabel { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: #a1a1aa; }
 .statIcon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 6px; border-radius: var(--radius-ui); background: #27272acc; color: #d4d4d8; }
 .statLabel svg { flex-shrink: 0; }
 .statLabelShort { display: none; }
 .stat > strong { display: block; color: #fff; font-size: 30px; font-weight: 900; line-height: 36px; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
-.stat > span { display: block; margin-top: 4px; color: #71717a; font-size: 11px; line-height: 16.5px; font-weight: 500; }
+.stat > span:not(.statLabel) { display: block; margin-top: 4px; color: #71717a; font-size: 11px; line-height: 16.5px; font-weight: 500; }
 .podiumSection { padding-top: 40px; }
 .podiumSection h2 { color: #fff; font-size: 24px; font-weight: 900; }
 .podiumSection h2 > svg { color: #fff; }
@@ -84,6 +87,6 @@
   .statLabel { align-items: flex-start; margin-bottom: 4px; line-height: 20px; }
   .statIcon { padding: 3px; }
   .stat > strong { font-size: 24px; line-height: 32px; }
-  .stat > span, .statLabelFull { display: none; }
+  .stat > span:not(.statLabel), .statLabelFull { display: none; }
   .statLabelShort { display: inline; }
 }

@@ -44,7 +44,7 @@
   overflow-y: auto;
   scrollbar-width: none;
   overscroll-behavior: contain;
-  padding: 40px 32px 128px;
+  padding: 40px 32px calc(32px + env(safe-area-inset-bottom));
 }
 
 .contentFill { display: flex; flex-direction: column; padding-bottom: 32px; }
@@ -75,7 +75,7 @@
 
 @media (max-width: 639px) {
   .drawer { width: 100%; }
-  .content { padding: 28px 20px 128px; }
+  .content { padding: 28px 20px calc(28px + env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

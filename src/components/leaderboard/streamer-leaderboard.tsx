@@ -25,6 +25,7 @@ import { BanClipperDialog } from './ban-clipper-dialog'
 import { SettingsDrawer } from '@/components/dashboard/settings-drawer'
 import type { JoinFormProps } from './join-form'
 import { loadClipperDetails } from './clipper-details-cache'
+import { InsightsDrawer, loadInsights } from './insights-drawer'
 
 type Dataset = { clippers: ClipperRow[]; totals: Props['totals'] }
 
@@ -205,6 +206,7 @@ export function StreamerLeaderboard({ leaderboard: lb, datasets, creator, clippe
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }, [openSettingsFirst])
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [insightsOpen, setInsightsOpen] = useState(false)
   const [selectedClipper, setSelectedClipper] = useState<ClipperRow | null>(null)
   const [banTarget, setBanTarget] = useState<ClipperRow | null>(null)
   const isActive = lb.status === 'active'
@@ -309,10 +311,16 @@ export function StreamerLeaderboard({ leaderboard: lb, datasets, creator, clippe
         {[{ label: 'Views da comunidade', shortLabel: 'Views', value: totals.total_views, compact: true, detail: periodLabel(periodKey), icon: Eye, tone: 'orange' },
           { label: 'Clips publicados', shortLabel: 'Clips', value: totals.total_clips, compact: false, detail: 'Momentos que ficaram', icon: Film, tone: 'blue' },
           { label: 'Clippers na corrida', shortLabel: 'Clippers', value: totals.active_clippers, compact: false, detail: 'Juntos pelo mesmo objetivo', icon: Users, tone: 'green' },
-          { label: 'Likes nos clips', shortLabel: 'Likes', value: totals.total_likes, compact: true, detail: 'O apoio da comunidade', icon: Heart, tone: 'pink' }].map(stat => <div className={summary.stat} key={stat.label}>
-            <div className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={14} /></span></div>
+          { label: 'Likes nos clips', shortLabel: 'Likes', value: totals.total_likes, compact: true, detail: 'O apoio da comunidade', icon: Heart, tone: 'pink' }].map(stat => {
+            const content = <>
+            <span className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={14} /></span></span>
             <strong><AnimatedNumber value={stat.value} compact={stat.compact} /></strong><span>{stat.detail}</span>
-          </div>)}
+            </>
+            // Só o streamer abre as estatísticas; para os outros os cartões continuam só informativos.
+            return isOwner ? <button type="button" className={summary.stat} key={stat.label} onClick={() => setInsightsOpen(true)}
+              onPointerEnter={() => { loadInsights(lb.slug, periodKey).catch(() => {}) }} aria-haspopup="dialog" title="Ver estatísticas">{content}</button>
+              : <div className={summary.stat} key={stat.label}>{content}</div>
+          })}
       </section>
 
       <section className={ranking.section} id="ranking" aria-labelledby="ranking-title">
@@ -410,6 +418,7 @@ export function StreamerLeaderboard({ leaderboard: lb, datasets, creator, clippe
       </ol>
       <p className={styles.rulesWarning}>Views compradas, clips copiados de outras pessoas ou vídeos que não são sobre {name} levam à desqualificação.</p>
     </SettingsDrawer>}
+    {insightsOpen && isOwner && <InsightsDrawer key={periodKey} slug={lb.slug} periodKey={periodKey} onClose={() => setInsightsOpen(false)} />}
     {selectedClipper && <ClipperDialog key={`${selectedClipper.participantId}-${periodKey}`} clipper={selectedClipper} slug={lb.slug} periodKey={periodKey} onClose={() => setSelectedClipper(null)}
       onBan={isOwner && !demo ? () => { setBanTarget(selectedClipper); setSelectedClipper(null) } : undefined} />}
     {banTarget && <BanClipperDialog key={banTarget.participantId} leaderboardId={lb.id} participantId={banTarget.participantId} name={banTarget.displayName} onClose={() => setBanTarget(null)} />}
