@@ -79,7 +79,7 @@ export async function signUpAction(_prev: AuthState, formData: FormData): Promis
   // Email já registado (com password ou Google): o Supabase não dá erro nem envia email,
   // devolve um utilizador sem identidades. Avisamos em vez de dizer que enviámos o email.
   if (data.user && data.user.identities?.length === 0) {
-    return { error: 'Já existe uma conta com este email. Entra com a tua password ou com o Google.' }
+    return { error: 'Já existe uma conta com este email.' }
   }
 
   // Com a confirmação de email ativa no Supabase, ainda não há sessão.
