@@ -52,10 +52,14 @@ export async function middleware(request: NextRequest) {
     const seguinte = request.nextUrl.searchParams.get('seguinte')
     const target = seguinte?.startsWith('/') ? seguinte : '/dashboard'
     const url = request.nextUrl.clone()
-    url.search = ''
+    // O destino pode trazer parâmetros (ex.: /dashboard/novo?plano=anual): caminho e query em separado.
+    const destination = new URL(target, request.nextUrl.origin)
+    url.search = destination.search
     // "Começar" aponta para /dashboard/novo; quem já tem página vai direto
     // para ela, sem renderizar /dashboard/novo só para voltar a redirecionar.
-    url.pathname = target === '/dashboard/novo' ? (await myLeaderboardPath(supabase, user.id)) ?? target : target
+    const page = destination.pathname === '/dashboard/novo' ? await myLeaderboardPath(supabase, user.id) : null
+    url.pathname = page ?? destination.pathname
+    if (page) url.search = ''
     return withCookies(NextResponse.redirect(url), response)
   }
 

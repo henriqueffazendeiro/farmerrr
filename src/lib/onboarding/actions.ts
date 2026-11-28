@@ -6,14 +6,15 @@ import { normalizeStreamChannel } from '@/lib/streams/public-input'
 import { readPublicChannel } from '@/lib/streams/public-provider'
 import { trackingRateKey } from '@/lib/auth/rate-key'
 import { onboardingSchema, type OnboardingInput } from './schema'
-import { billingConfigured, getSubscription, isActive } from '@/lib/billing/stripe'
+import { billingConfigured, getSubscription, isActive, type Plan } from '@/lib/billing/stripe'
 import { checkoutUrl } from '@/lib/billing/checkout'
 import { createOnboardingPage, encodeOnboarding, existingPageSlug } from './create'
 
 /** `next`: o Checkout do Stripe (com a faturação ligada, a página só é criada depois do pagamento). */
 export type OnboardingResult = { error?: string; slug?: string; notice?: string; next?: string }
 
-export async function finishOnboarding(input: OnboardingInput): Promise<OnboardingResult> {
+/** `plan`: plano escolhido na página inicial; qualquer outro valor conta como mensal. */
+export async function finishOnboarding(input: OnboardingInput, plan: Plan = 'monthly'): Promise<OnboardingResult> {
   const user = await getCurrentUser()
   if (!user) return { error: 'Inicia sessão para criar a tua página.' }
   const parsed = onboardingSchema.safeParse(input)
@@ -30,8 +31,9 @@ export async function finishOnboarding(input: OnboardingInput): Promise<Onboardi
     // Com a faturação ligada e sem subscrição: a página só é criada depois do pagamento.
     // As respostas ficam guardadas no Checkout do Stripe e a página é criada no regresso.
     if (billingConfigured() && !isActive(await getSubscription(user.id))) {
-      return { next: await checkoutUrl({ userId: user.id, email: user.email, plan: 'monthly', next: '/dashboard',
-        cancel: '/dashboard/novo?pagamento=cancelado', metadata: encodeOnboarding(values) }) }
+      const yearly = plan === 'yearly'
+      return { next: await checkoutUrl({ userId: user.id, email: user.email, plan: yearly ? 'yearly' : 'monthly', next: '/dashboard',
+        cancel: `/dashboard/novo?pagamento=cancelado${yearly ? '&plano=anual' : ''}`, metadata: encodeOnboarding(values) }) }
     }
     return await createOnboardingPage(user, values, snapshot)
   } catch (error) {

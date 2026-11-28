@@ -15,9 +15,10 @@ import styles from './setup-wizard.module.css'
 
 type Step = 'rewards' | 'platform' | 'account'
 const DRAFT_KEY = 'onboarding-draft'
-type Props = { initialPlatform?: StreamPlatform; initialChannel?: string; previewSlug?: string }
+/** `plan`: o plano escolhido na página inicial (?plano=anual), usado no Checkout do Stripe. */
+type Props = { initialPlatform?: StreamPlatform; initialChannel?: string; previewSlug?: string; plan?: 'monthly' | 'yearly' }
 
-export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug }: Props) {
+export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug, plan = 'monthly' }: Props) {
   const router = useRouter()
   const [step, setStep] = useState<Step>('rewards')
   const [platform, setPlatform] = useState<StreamPlatform | null>(initialPlatform ?? null)
@@ -71,7 +72,7 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         startsAt: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
         endsAt: null,
-      })
+      }, plan)
       // Pagamento primeiro (página externa do Stripe): a página só é criada depois de pagar.
       // As respostas ficam guardadas neste browser para não se perderem se a pessoa voltar atrás.
       if (result.next) {

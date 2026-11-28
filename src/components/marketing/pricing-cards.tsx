@@ -128,7 +128,8 @@ export function PricingCards({ checkout, className }: { checkout?: { action: (fo
             </form>
           ) : (
             <ButtonLink
-              href="/entrar?seguinte=/dashboard/novo"
+              // O plano escolhido segue até ao Checkout do Stripe (registo → assistente → pagamento).
+              href={`/entrar?seguinte=${encodeURIComponent(plan.id === 'yearly' ? '/dashboard/novo?plano=anual' : '/dashboard/novo')}`}
               size="lg"
               variant={plan.buttonVariant}
               className={cn('mt-6 w-full', noBorder(plan.buttonVariant))}
