@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import styles from './insights-drawer.module.css'
 
 type Point = { label: string; value: number }
@@ -13,28 +13,6 @@ function niceMax(value: number) {
   if (value <= 0) return 1
   const power = 10 ** Math.floor(Math.log10(value))
   return ([1, 2, 4, 5, 10].find(step => step * power >= value) ?? 10) * power
-}
-
-/** Curva suave que nunca passa acima/abaixo dos pontos (monótona, Fritsch–Carlson). */
-function smoothPath(points: [number, number][]) {
-  const n = points.length
-  if (n === 0) return ''
-  if (n < 3) return points.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ')
-  const dx = points.slice(1).map(([x], i) => x - points[i][0])
-  const slope = points.slice(1).map(([, y], i) => (y - points[i][1]) / dx[i])
-  const tangent = points.map((_, i) => {
-    if (i === 0) return slope[0]
-    if (i === n - 1) return slope[n - 2]
-    return slope[i - 1] * slope[i] <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / slope[i - 1] + (dx[i] + 2 * dx[i - 1]) / slope[i])
-  })
-  let path = `M${points[0][0]} ${points[0][1]}`
-  for (let i = 0; i < n - 1; i++) {
-    const [x0, y0] = points[i]
-    const [x1, y1] = points[i + 1]
-    const third = dx[i] / 3
-    path += ` C${x0 + third} ${y0 + tangent[i] * third} ${x1 - third} ${y1 - tangent[i + 1] * third} ${x1} ${y1}`
-  }
-  return path
 }
 
 /**
@@ -57,7 +35,6 @@ export function InsightsChart({ title, data, kind, format, unit = '', value, cha
   /** Teto da escala: valores acima ficam encostados ao topo (o número de cima mostra sempre o valor real). */
   cap?: number
 }) {
-  const id = useId().replace(/:/g, '')
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [hover, setHover] = useState<number | null>(null)
@@ -83,8 +60,8 @@ export function InsightsChart({ title, data, kind, format, unit = '', value, cha
   const y = (v: number) => PAD.top + innerHeight * (1 - Math.min(v, max) / max)
   const base = PAD.top + innerHeight
 
-  const line = smoothPath(data.map((point, i) => [x(i), y(point.value)]))
-  const area = n > 0 ? `${line} L${x(n - 1)} ${base} L${x(0)} ${base} Z` : ''
+  // Segmentos retos entre os dias (sem suavizar): cada subida ou descida vê-se tal como foi.
+  const line = data.map((point, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(point.value).toFixed(1)}`).join(' ')
 
   const onMove = (event: PointerEvent<SVGSVGElement>) => {
     if (n === 0) return
@@ -108,19 +85,12 @@ export function InsightsChart({ title, data, kind, format, unit = '', value, cha
     <div ref={box} className={styles.chartBox}>
       {width > 0 && <svg width={width} height={HEIGHT} role="img" aria-label={`${title}: ${data.map(point => `${point.label} ${format(point.value)}`).join(', ')}`}
         onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
-        <defs>
-          <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="var(--color-accent)" stopOpacity=".14" />
-            <stop offset="1" stopColor="var(--color-accent)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
         {ticks.map(tick => <g key={tick}>
           <line x1={PAD.left} x2={PAD.left + innerWidth} y1={y(tick)} y2={y(tick)} className={tick === 0 ? styles.baseline : styles.grid} />
           <text x={width} y={y(tick)} dy="0.32em" textAnchor="end" className={styles.tick}>{format(tick)}</text>
         </g>)}
 
         {kind === 'area' ? <>
-          <path d={area} fill={`url(#${id}-fill)`} />
           <path d={line} fill="none" stroke="var(--color-accent)" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
         </> : data.map((point, i) => {
           if (point.value <= 0) return null
@@ -133,7 +103,7 @@ export function InsightsChart({ title, data, kind, format, unit = '', value, cha
 
         {active && hover != null && kind === 'area' && <>
           <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={base} className={styles.crosshair} />
-          <circle cx={x(hover)} cy={y(active.value)} r="4" fill="var(--color-accent)" stroke="var(--color-canvas)" strokeWidth="2" />
+          <circle cx={x(hover)} cy={y(active.value)} r="4.75" fill="var(--color-accent)" stroke="var(--color-surface-2)" strokeWidth="1.5" />
         </>}
       </svg>}
     </div>
