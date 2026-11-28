@@ -1,14 +1,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CalendarDays, Eye, Film, Gift, Heart, Play, Users } from 'lucide-react'
+import { Eye, Film, Gift, Heart, Users } from 'lucide-react'
 import type { ClipperRow, VideoRow } from '@/lib/db/board'
-import { compactNumber, money, shortDate } from '@/lib/format'
+import { compactNumber, money } from '@/lib/format'
 import { ALL_TIME } from '@/lib/period'
 import { SettingsDrawer } from '@/components/dashboard/settings-drawer'
 import { cachedClipperDetails, loadClipperDetails, type ClipperDetails } from './clipper-details-cache'
 import styles from './clipper-dialog.module.css'
 import { TikTokPlayer } from './tiktok-player'
+import { ClipCard } from '@/components/lives/clip-card'
+import liveStyles from '@/components/lives/live-clips.module.css'
 import { DiscordIcon, TikTokIcon } from '@/components/ui/discord-icon'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -58,18 +60,14 @@ export function ClipperDialog({ clipper, slug, periodKey, onClose, onBan }: { cl
     <div aria-busy={!details && !error}>
       <div className={styles.listHeader}><h3>Clipes Rastreados{details ? ` (${videos.length})` : ''}</h3><span>Ordenados por visualizações</span></div>
       {error ? <div className={styles.empty} role="alert">Não foi possível carregar os clips.<button onClick={() => { setError(false); setAttempt(value => value + 1) }}>Tentar novamente</button></div> : !details ? <p className={styles.empty} role="status">A carregar clips...</p> : videos.length === 0 ? <p className={styles.empty}>Nenhum vídeo rastreado para esta conta neste período.</p> :
-        <div className={styles.drawerGrid}>{videos.map(video => {
-          return <button type="button" key={video.id} className={styles.video} onClick={() => setSelectedVideo(video)} aria-label={`Assistir: ${video.caption ?? 'Clip'}`}>
-          <div className={styles.thumbnail}><Play size={24} />{video.thumbnail_url && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={video.thumbnail_url} alt={video.caption ?? 'Miniatura do clip'} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} />
-          )}{video.url && <span className={styles.playOverlay} aria-hidden="true"><Play size={16} fill="currentColor" /></span>}</div>
-          <div className={styles.videoInfo}><div><p>{video.caption ?? 'Clip sem título'}</p><span className={styles.date}><CalendarDays size={10} />{shortDate(video.published_at)}</span></div>
-            <div className={styles.videoFooter}><div><span><Eye size={12} />{compactNumber(video.latest_views)}</span><span><Heart size={12} />{compactNumber(video.latest_likes)}</span></div></div>
-          </div>
-        </button>})}</div>}
+        // Os mesmos cartões verticais do "Absolute Cinema".
+        <div className={`${liveStyles.panel} ${styles.clipsPanel}`}><div className={liveStyles.grid}>{videos.map((video, index) => <ClipCard key={video.id} top={index === 0}
+          onPlay={() => setSelectedVideo(video)}
+          clip={{ id: video.id, providerVideoId: video.provider_video_id, liveDate: '', title: video.caption ?? 'Clip sem título', thumbnail: video.thumbnail_url,
+            author: row.username ?? '', authorName: row.displayName, avatar: avatarFailed ? null : row.avatarUrl, publishedAt: video.published_at,
+            views: video.latest_views, likes: video.latest_likes, comments: video.latest_comments, shares: video.latest_shares, url: video.url }} />)}</div></div>}
     </div>
-    {selectedVideo && <TikTokPlayer video={selectedVideo} onClose={() => setSelectedVideo(null)}
+    {selectedVideo && <TikTokPlayer docked video={selectedVideo} onClose={() => setSelectedVideo(null)}
       onPrevious={selectedIndex > 0 ? () => setSelectedVideo(videos[selectedIndex - 1]) : undefined}
       onNext={selectedIndex >= 0 && selectedIndex < videos.length - 1 ? () => setSelectedVideo(videos[selectedIndex + 1]) : undefined} />}
   </SettingsDrawer>

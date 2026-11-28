@@ -47,6 +47,9 @@
   padding: 40px 32px calc(32px + env(safe-area-inset-bottom));
 }
 
+/* Vídeo aberto ao lado da aba (leitor do TikTok "docked"): a aba deixa de o cortar. */
+.drawer:has([data-docked-player]) { overflow: visible; }
+
 .contentFill { display: flex; flex-direction: column; padding-bottom: 32px; }
 .contentFill > :last-child { flex: 1; }
 

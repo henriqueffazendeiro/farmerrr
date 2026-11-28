@@ -2,12 +2,11 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Image from 'next/image'
-import { Eye, X } from 'lucide-react'
-import { compactNumber } from '@/lib/format'
-import { formatCount, type Live } from './scale'
+import { X } from 'lucide-react'
+import type { Live } from './scale'
 import { topClipsForLive, type LiveClip } from './live-clips'
 import styles from './live-clips.module.css'
-import { ClipSocialIcon } from './clip-social-icon'
+import { ClipCard } from './clip-card'
 import { TikTokPlayer } from '@/components/leaderboard/tiktok-player'
 
 function ClipPreview({ clip, onClose }: { clip: LiveClip; onClose: () => void }) {
@@ -103,34 +102,7 @@ export function LiveClips({ live, lives, month, today, clips: tracked }: { live?
         </button>)}
     </div>
     {clips.length ? <div ref={rows.box} className={styles.scroller} data-at-end={rows.atEnd} onScroll={rows.onScroll} style={{ maxHeight: rows.height }}><div className={styles.grid}>
-      {clips.map((clip, index) => <article className={styles.card} key={clip.id} data-clip-id={clip.id} data-views={clip.views}>
-        <div className={styles.thumbnail}>
-          {clip.thumbnail && <Image src={clip.thumbnail} alt={clip.title} fill unoptimized sizes="(max-width: 520px) 90vw, (max-width: 980px) 45vw, 250px" />}
-          <div className={styles.shade} />
-          <div className={styles.badges}>
-            {index === 0 && <span className={styles.topBadge}>#1</span>}
-            <span className={styles.views} aria-label={`${formatCount(clip.views)} visualizações`}><Eye size={14} />{compactNumber(clip.views)}</span>
-          </div>
-          <button type="button" className={styles.playOverlay} onClick={() => setSelectedClip(clip)} aria-label={`Assistir: ${clip.title}`} aria-haspopup="dialog" />
-          <div className={styles.metrics}>
-            {([
-              { label: 'gostos', value: clip.likes, icon: 'like' },
-              { label: 'comentários', value: clip.comments, icon: 'comment' },
-              { label: 'favoritos', value: clip.favorites, icon: 'favorite' },
-              { label: 'partilhas', value: clip.shares, icon: 'share' },
-            ] as const).map(metric => <span key={metric.label} aria-label={metric.value == null ? `${metric.label}: contagem indisponível` : `${formatCount(metric.value)} ${metric.label}`} title={metric.value == null ? 'Contagem indisponível' : metric.label}>
-              <ClipSocialIcon name={metric.icon} />
-              <span>{metric.value == null ? '—' : compactNumber(metric.value)}</span>
-            </span>)}
-          </div>
-          <div className={styles.authorRow}>
-            <span className={styles.author} title={`@${clip.author}`}>
-              {clip.avatar && <Image src={clip.avatar} alt="" width={24} height={24} unoptimized />}
-              <strong>{clip.authorName}</strong>
-            </span>
-          </div>
-        </div>
-      </article>)}
+      {clips.map((clip, index) => <ClipCard key={clip.id} clip={clip} top={index === 0} onPlay={() => setSelectedClip(clip)} />)}
     </div></div> : <p className={styles.empty}>Ainda não há clips {labels[period]}.</p>}
     {selectedClip && (selectedClip.url || selectedClip.providerVideoId
       ? <TikTokPlayer video={{ provider_video_id: selectedClip.providerVideoId, url: selectedClip.url, caption: selectedClip.title }} onClose={() => setSelectedClip(null)}
