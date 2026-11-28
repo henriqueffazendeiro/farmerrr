@@ -9,21 +9,31 @@
   Escrito em tabelas com estilos inline de propósito: é o que os clientes de
   email entendem. Nada de CSS externo, nada de flexbox, nada de grid.
 -->
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>Confirma a tua conta farmerrr</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+</head>
+<body style="margin:0;padding:0;background-color:#08080a;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0;padding:0;background-color:#08080a;">
   <tr>
     <td align="center" style="padding:40px 16px;">
 
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background-color:#0e0e11;border:1px solid #222227;border-radius:16px;">
 
-        <!-- Logo: exportado do próprio site (componente Wordmark, tamanho lg) para
-             PNG a 3x. Imagem em vez de HTML porque nenhum cliente de email
+        <!-- Logo: exportado do próprio site (componente Wordmark do cabeçalho de farmerrr.pt) para
+             PNG a 4x. Imagem em vez de HTML porque nenhum cliente de email
              reproduz flexbox, unidades em e webfonts de forma fiável.
              Para o regerar: ver docs/email-confirmar-conta.md -->
         <tr>
           <td align="center" style="padding:36px 32px 0;">
-            <img src="https://farmerrr.pt/email-logo.png" width="111" height="36" alt="farmerrr"
-                 style="display:block;margin:0 auto;width:111px;height:36px;border:0;outline:none;text-decoration:none;font-family:'Inter',-apple-system,'Segoe UI',Arial,sans-serif;font-size:24px;font-weight:600;color:#ededef;">
+            <img src="https://farmerrr.pt/email-logo.png?v=2" width="84" height="22" alt="farmerrr."
+                 style="display:block;margin:0 auto;width:84px;height:22px;border:0;outline:none;text-decoration:none;font-family:'Inter',-apple-system,'Segoe UI',Arial,sans-serif;font-size:24px;font-weight:600;color:#ededef;">
           </td>
         </tr>
 
@@ -88,3 +98,5 @@
     </td>
   </tr>
 </table>
+</body>
+</html>
