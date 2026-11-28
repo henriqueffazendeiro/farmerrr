@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
-import { X } from 'lucide-react'
+import { LoaderCircle, X } from 'lucide-react'
 import { CelebrationConfetti } from './celebration-confetti'
 import styles from './page-ready.module.css'
 
@@ -14,12 +14,14 @@ type Props = {
   param?: string | string[]
   /** Imagem do topo (por defeito o gato). */
   image?: string
-  /** Animação: papelinhos (por defeito) ou notas. */
-  celebration?: 'confetti' | 'money'
+  /** Animação: papelinhos (por defeito), notas, ou nenhuma (avisos sem nada a celebrar). */
+  celebration?: 'confetti' | 'money' | 'none'
   /** O botão principal envia este formulário (ex.: "Levantar"), em vez de só fechar o pop-up. */
   submit?: { action: (form: FormData) => void | Promise<void>; fields: Record<string, string>; pendingLabel?: string }
   /** Depois de fechado, não volta a aparecer neste browser enquanto a chave for a mesma. */
   dismissKey?: string
+  /** Pop-up de espera: sem botão principal (só o X fecha, o Esc não); mostra este texto com um círculo a rodar. */
+  waiting?: string
 }
 
 function SubmitAction({ label, pendingLabel }: { label: string; pendingLabel?: string }) {
@@ -28,7 +30,7 @@ function SubmitAction({ label, pendingLabel }: { label: string; pendingLabel?: s
 }
 
 /** Pop-up de celebração: "Página pronta" para o streamer; também usado quando um clipper entra na competição. */
-export function PageReady({ title = 'Página pronta', description = 'Está tudo preparado para receber a comunidade.', action = 'Ver página', param = 'criada', image = '/popcat.webp', celebration = 'confetti', submit, dismissKey }: Props = {}) {
+export function PageReady({ title = 'Página pronta', description = 'Está tudo preparado para receber a comunidade.', action = 'Ver página', param = 'criada', image = '/popcat.webp', celebration = 'confetti', submit, dismissKey, waiting }: Props = {}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [closed, setClosed] = useState(false)
   const [notice, setNotice] = useState('')
@@ -65,15 +67,15 @@ export function PageReady({ title = 'Página pronta', description = 'Está tudo 
 
   if (closed) return null
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby="page-ready-title" aria-describedby="page-ready-description"
-    onCancel={event => { event.preventDefault(); close() }}>
-    <CelebrationConfetti variant={celebration} />
+    onCancel={event => { event.preventDefault(); if (!waiting) close() }}>
+    {celebration !== 'none' && <CelebrationConfetti variant={celebration} />}
     <div className={styles.content}>
       <button type="button" className={styles.close} aria-label="Fechar" onClick={close}><X size={18} /></button>
       <img className={styles.check} src={image} alt="" width={128} height={128} />
       <h1 id="page-ready-title">{title}</h1>
       <p id="page-ready-description">{description}</p>
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
-      {submit ? <form action={submit.action} onSubmit={() => { if (dismissKey) try { localStorage.setItem(dismissKey, '1') } catch { /* Storage may be disabled. */ } }}>
+      {waiting ? <p role="status" className={styles.waiting}><LoaderCircle size={16} aria-hidden="true" />{waiting}</p> : submit ? <form action={submit.action} onSubmit={() => { if (dismissKey) try { localStorage.setItem(dismissKey, '1') } catch { /* Storage may be disabled. */ } }}>
         {Object.entries(submit.fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
         <SubmitAction label={action} pendingLabel={submit.pendingLabel} />
       </form> : <button type="button" className={styles.enter} onClick={close} autoFocus>{action}</button>}

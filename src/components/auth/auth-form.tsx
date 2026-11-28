@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { MailCheck } from 'lucide-react'
+import { PageReady } from '@/components/dashboard/page-ready'
 import type { AuthState } from '@/lib/auth/actions'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -32,8 +32,8 @@ export function AuthForm({
 }) {
   const reduced = useReducedMotion()
   const router = useRouter()
-  const [result, formAction] = useActionState<AuthState & { mode?: string }, FormData>(async (previous, data) => ({
-    ...await action(previous, data), mode,
+  const [result, formAction] = useActionState<AuthState & { mode?: string; email?: string; at?: number }, FormData>(async (previous, data) => ({
+    ...await action(previous, data), mode, email: String(data.get('email') ?? ''), at: Date.now(),
   }), {})
   const state = result.mode === mode ? result : {}
   const waiting = Boolean(state.notice)
@@ -68,18 +68,15 @@ export function AuthForm({
     return () => { stopped = true; clearInterval(timer); document.removeEventListener('visibilitychange', check) }
   }, [waiting, next, router])
 
-  if (state.notice) {
-    return (
-      <div className="rounded-md border border-live/25 bg-live/8 p-5 text-center">
-        <MailCheck className="mx-auto h-6 w-6 text-live" strokeWidth={1.8} />
-        <p className="mt-3 text-sm leading-relaxed text-fg">{state.notice}</p>
-        <p className="mt-2 text-xs text-fg-muted">Depois de confirmares, esta página segue sozinha.</p>
-      </div>
-    )
-  }
-
   return (
     <>
+    {/* Conta criada: o mesmo pop-up da página do streamer, sem papelinhos e sem botão para
+        fechar. Este separador fica à espera e segue sozinho quando a conta é confirmada noutro. */}
+    {state.notice && <PageReady key={result.at} param={[]} celebration="none"
+      image="https://cdn.7tv.app/emote/01JF6MCEV2TY1Z9F59N5S8874G/4x.gif"
+      title="Verifica o teu email"
+      description={`Enviámos um link de confirmação para ${state.email || 'o teu email'}.`}
+      waiting="À espera da confirmação…" />}
     {googleAuthEnabled && <>
       <GoogleButton next={next} onError={(message) => setToast({ id: Date.now(), message })} />
       <div className="my-6 flex items-center gap-3 text-xs text-fg-subtle" aria-hidden="true">
