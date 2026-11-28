@@ -5,10 +5,14 @@ import { ProfileImage } from './profile-image'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { signOutAction } from '@/lib/auth/actions'
 import type { ReactNode } from 'react'
+import type { Creator } from '@/lib/db/types'
 
-export async function AccountSettings({ children }: { children?: ReactNode }) {
-  const [profile, user, creator] = await Promise.all([getMyProfile(), getCurrentUser(), getMyCreator()])
-  const { data: channels } = creator
+/** `demo`: a página de demonstração não tem conta; mostra o creator dela com um nick e um email fictícios. */
+export async function AccountSettings({ children, demo }: { children?: ReactNode; demo?: Creator }) {
+  const [profile, user, creator] = demo
+    ? [{ display_name: demo.name, email: 'streamer@demo.farmerrr.pt' }, null, demo] as const
+    : await Promise.all([getMyProfile(), getCurrentUser(), getMyCreator()])
+  const { data: channels } = demo ? { data: [{ platform: 'twitch', channel_name: 'streamerdemo' }] } : creator
     ? await createAdminClient().from('stream_connections').select('platform,channel_name').eq('creator_id', creator.id)
     : { data: [] }
 

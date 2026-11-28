@@ -5,6 +5,12 @@ import { ALL_TIME, currentPeriodKey } from '@/lib/period'
 export const DEMO_SLUG = 'luisferreira'
 export const DEMO_ID = 'demo-luisferreira'
 
+/**
+ * Página de demonstração aberta a toda a gente (não pertence a nenhuma conta): qualquer visitante a vê como o streamer
+ * e pode mexer no nome, na foto, nos prémios e banir clippers, mas só no browser. Ao sair ou atualizar volta tudo ao início.
+ */
+export const SANDBOX_SLUG = 'streamer-demo'
+
 export function demoLeaderboard(): Leaderboard {
   const key = currentPeriodKey({ period_mode: 'monthly', timezone: 'Europe/Lisbon' })
   const [year, month] = key.split('-').map(Number)

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useProfileImageDraft } from './profile-image-draft'
 import { Camera, LoaderCircle } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
+import { useDemoSandbox } from '@/components/leaderboard/demo-sandbox'
 
 export function ProfileImage({ src, name }: { src: string | null; name: string }) {
   const input = useRef<HTMLInputElement>(null)
@@ -11,7 +12,8 @@ export function ProfileImage({ src, name }: { src: string | null; name: string }
   const [preview, setPreview] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const pending = draft?.saving ?? false
-  const url = preview ?? draft?.savedUrl ?? src
+  const sandbox = useDemoSandbox()
+  const url = preview ?? draft?.savedUrl ?? sandbox?.avatar ?? src
 
   useEffect(() => {
     if (!draft?.file) {

@@ -47,6 +47,9 @@
   padding: 40px 32px calc(32px + env(safe-area-inset-bottom));
 }
 
+/* Abas com a barra fixa "Guardar alterações" (definições): espaço em baixo para o último botão não ficar tapado por ela. */
+.content:has(footer) { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+
 /* Vídeo aberto ao lado da aba (leitor do TikTok "docked"): a aba deixa de o cortar. */
 .drawer:has([data-docked-player]) { overflow: visible; }
 

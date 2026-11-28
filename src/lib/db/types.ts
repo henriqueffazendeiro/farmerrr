@@ -32,7 +32,8 @@ export type Profile = {
 
 export type Creator = {
   id: string
-  owner_id: string
+  /** null: página de demonstração, sem dono. */
+  owner_id: string | null
   name: string
   handle: string
   avatar_url: string | null

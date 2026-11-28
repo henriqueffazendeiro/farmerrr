@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { StreamerLeaderboard } from '@/components/leaderboard/streamer-leaderboard'
 import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard } from '@/lib/leaderboards/public-data'
+import { SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { liveDateFromCaption, type LiveClip } from '@/components/lives/live-clips'
 import { ALL_TIME, availablePeriods, currentPeriodEnd } from '@/lib/period'
 import { getCreatorLives, getCreatorPlatform } from '@/lib/streams/data'
@@ -42,21 +43,24 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const periods = availablePeriods(leaderboard)
   const periodKey = ordem !== 'media' && periodo && periods.includes(periodo) ? periodo : periods[0]
   const demo = isDemoLeaderboard(leaderboard.id)
+  // Página de demonstração aberta a todos: sem dono, sem conta de clipper, sem pagamentos. Cada visitante vê-a como o streamer.
+  const sandbox = leaderboard.slug === SANDBOX_SLUG
   const creatorPromise = getCreatorOf(leaderboard)
-  const userPromise = demo ? Promise.resolve(null) : getCurrentUser()
+  const userPromise = demo || sandbox ? Promise.resolve(null) : getCurrentUser()
   // As definições começam a carregar assim que se sabe que é o dono,
   // em vez de esperarem pelo resto dos dados da página.
   // Dono de volta de uma entrega: se correu bem, basta o retângulo desaparecer (ou passar a "Pagamento em processamento").
   // Se houve um problema (erro, pagamento repetido…), as definições abrem com o aviso nos Prémios.
   const ownerNotice = premios && !['pago', 'entregue', 'processando'].includes(premios) && streamerPrizeNotices[premios] ? premios : undefined
-  const settingsPromise = Promise.all([creatorPromise, userPromise]).then(([creator, user]) =>
+  // Na demo, as definições são as normais (as ações ficam travadas no browser); os pagamentos ficam de fora (ver prizePromise).
+  const settingsPromise = sandbox ? SettingsContent({ id: leaderboard.id, demo: true }) : Promise.all([creatorPromise, userPromise]).then(([creator, user]) =>
     user && creator && user.id === creator.owner_id ? SettingsContent({ id: leaderboard.id, premios: ownerNotice }) : undefined)
   // Um clipper que já participa vê as suas definições em vez do "Participar".
-  const clipperPromise = demo ? Promise.resolve(null) : settingsPromise.then(settings => settings !== undefined ? null
+  const clipperPromise = demo || sandbox ? Promise.resolve(null) : settingsPromise.then(settings => settings !== undefined ? null
     : clipperSettingsData(slug).catch(error => { console.error('[clipper settings]', error instanceof Error ? error.message : error); return null }))
   // Só o dono vê o "Entregar prémios" quando o mês fecha.
   // Também os prémios do mês a decorrer, para o retângulo aparecer logo quando o contador chega a zero.
-  const prizePromise = settingsPromise.then(settings => settings === undefined ? [null, null] as const
+  const prizePromise = settingsPromise.then(settings => settings === undefined || sandbox ? [null, null] as const
     : Promise.all([duePrize(leaderboard), upcomingPrize(leaderboard)])
       .catch(error => { console.error('[prize due]', error instanceof Error ? error.message : error); return [null, null] as const }))
   // Carrega todos os períodos (no máximo 2: mês atual e "de sempre") em paralelo,
@@ -74,14 +78,14 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
       const wall = new Set(lists.flatMap(list => list.slice(0, 60)).map(video => video.id))
       return { wall: all.filter(video => wall.has(video.id)), all }
     })
-  const accessPromise = demo ? Promise.resolve(true) : creatorHasAccess(leaderboard.creator_id)
+  const accessPromise = demo || sandbox ? Promise.resolve(true) : creatorHasAccess(leaderboard.creator_id)
   const [creator, datasets, rewards, baseLives, settingsContent, videos, access, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
     creatorPromise, datasetsPromise, getRewards(leaderboard),
     demo ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone),
     settingsPromise, videosPromise, accessPromise, prizePromise, clipperPromise,
     demo ? Promise.resolve(null) : getCreatorPlatform(leaderboard.creator_id),
   ])
-  const isOwner = settingsContent !== undefined
+  const isOwner = sandbox || settingsContent !== undefined
   // Sem subscrição ativa: os visitantes veem "em pausa"; o dono vê a página com um aviso.
   if (!access && !isOwner) return <PausedPage name={leaderboard.name} />
   const { clippers, totals } = datasets[periodKey]
@@ -125,7 +129,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     settingsOpen={(!banned && clipperNotice != null) || (isOwner && ownerNotice != null)}
     clippers={clippers} totals={totals} rewards={rewards}
     periods={periods} periodKey={periodKey}
-    sort={ordem === 'media' ? 'media' : 'views'} demo={isDemoLeaderboard(leaderboard.id)} lives={lives} clips={clips} isLive={lives.some(live => live.isLive)}
+    sandbox={sandbox} sort={ordem === 'media' ? 'media' : 'views'} demo={isDemoLeaderboard(leaderboard.id)} lives={lives} clips={clips} isLive={lives.some(live => live.isLive)}
     platform={lives.find(live => live.isLive)?.platform ?? connectedPlatform ?? lives[0]?.platform} />
     {isOwner && criada === '1' && <PageReady />}
     {isOwner && premios === 'pago' && <PageReady param="premios" title="Prémios pagos" celebration="money"

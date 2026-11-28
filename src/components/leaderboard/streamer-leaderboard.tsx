@@ -26,6 +26,7 @@ import { SettingsDrawer } from '@/components/dashboard/settings-drawer'
 import type { JoinFormProps } from './join-form'
 import { loadClipperDetails } from './clipper-details-cache'
 import { InsightsDrawer, loadInsights } from './insights-drawer'
+import { DemoSandbox, type DemoEdits } from './demo-sandbox'
 
 type Dataset = { clippers: ClipperRow[]; totals: Props['totals'] }
 
@@ -60,6 +61,8 @@ type Props = {
   clipperSettings?: ReactNode
   /** Abre as definições logo ao carregar (ex.: um aviso do levantamento para o clipper ler). */
   settingsOpen?: boolean
+  /** Página de demonstração aberta a todos: cada visitante é o "streamer", mas as alterações ficam só no ecrã. */
+  sandbox?: boolean
 }
 
 function Portrait({ src, name, className = '' }: { src: string | null; name: string; className?: string }) {
@@ -189,7 +192,13 @@ function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => voi
   </div>
 }
 
-export function StreamerLeaderboard({ leaderboard: lb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false }: Props) {
+export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false }: Props) {
+  // Demonstração: o que o visitante mudou (nome, foto, prémios) e quem baniu. Só vive nesta página, até sair ou atualizar.
+  const [demoEdits, setDemoEdits] = useState<DemoEdits>({})
+  const [demoBanned, setDemoBanned] = useState<Set<string>>(() => new Set())
+  const lb = sandbox ? { ...serverLb, name: demoEdits.name ?? serverLb.name, blur_rewards: demoEdits.blurRewards ?? serverLb.blur_rewards } : serverLb
+  const rewards = sandbox && demoEdits.rewards ? demoEdits.rewards : serverRewards
+  const avatar = sandbox && demoEdits.avatar ? demoEdits.avatar : creator?.avatar_url ?? lb.cover_url
   const router = useRouter()
   // O contador que chegou a zero (quando o servidor manda o do mês seguinte, deixa de contar como terminado).
   // clockTarget null: sem contador (competição de data fixa que já acabou).
@@ -221,7 +230,7 @@ export function StreamerLeaderboard({ leaderboard: lb, datasets, creator, clippe
   const wantedPeriod = sort === 'media' ? currentPeriod : urlPeriod && periods.includes(urlPeriod) ? urlPeriod : currentPeriod
   const dataset = datasets?.[wantedPeriod]
   const periodKey = dataset ? wantedPeriod : serverPeriodKey
-  const clippers = dataset?.clippers ?? serverClippers
+  const clippers = (dataset?.clippers ?? serverClippers).filter(row => !demoBanned.has(row.participantId))
   const totals = dataset?.totals ?? serverTotals
   const isHistory = periodKey === ALL_TIME && periods.length > 1
   const activeTab = sort === 'media' ? 'media' : isHistory ? 'history' : 'views'
@@ -278,7 +287,7 @@ export function StreamerLeaderboard({ leaderboard: lb, datasets, creator, clippe
       <div className={styles.headerInner}>
         <div className={styles.identity}>
           <Link href={`/${lb.slug}`} aria-label={name} className="inline-flex shrink-0">
-            <Portrait src={creator?.avatar_url ?? lb.cover_url} name={name} />
+            <Portrait src={avatar} name={name} />
           </Link>
           <div>
             <Link href={`/${lb.slug}`}><strong>{name}</strong></Link>
@@ -420,9 +429,10 @@ export function StreamerLeaderboard({ leaderboard: lb, datasets, creator, clippe
     </SettingsDrawer>}
     {insightsOpen && isOwner && <InsightsDrawer key={periodKey} slug={lb.slug} periodKey={periodKey} onClose={() => setInsightsOpen(false)} />}
     {selectedClipper && <ClipperDialog key={`${selectedClipper.participantId}-${periodKey}`} clipper={selectedClipper} slug={lb.slug} periodKey={periodKey} onClose={() => setSelectedClipper(null)}
-      onBan={isOwner && !demo ? () => { setBanTarget(selectedClipper); setSelectedClipper(null) } : undefined} />}
-    {banTarget && <BanClipperDialog key={banTarget.participantId} leaderboardId={lb.id} participantId={banTarget.participantId} name={banTarget.displayName} onClose={() => setBanTarget(null)} />}
+      onBan={isOwner && (!demo || sandbox) ? () => { setBanTarget(selectedClipper); setSelectedClipper(null) } : undefined} />}
+    {banTarget && <BanClipperDialog key={banTarget.participantId} leaderboardId={lb.id} participantId={banTarget.participantId} name={banTarget.displayName} onClose={() => setBanTarget(null)}
+      onConfirm={sandbox ? () => setDemoBanned(current => new Set(current).add(banTarget.participantId)) : undefined} />}
     {/* Depois de "Terminar sessão" já não há definições: o painel fecha sozinho. */}
-    {settingsOpen && (isOwner || isClipper) && <SettingsDrawer {...(isOwner ? {} : { title: 'Conta', closeLabel: 'Fechar conta' })} onClose={() => setSettingsOpen(false)}>{isOwner ? settingsContent : clipperSettings}</SettingsDrawer>}
+    {settingsOpen && (isOwner || isClipper) && <SettingsDrawer {...(isOwner ? {} : { title: 'Conta', closeLabel: 'Fechar conta' })} onClose={() => setSettingsOpen(false)}>{isOwner ? sandbox ? <DemoSandbox leaderboard={lb} rewards={rewards} avatar={avatar} onSave={edits => setDemoEdits(current => ({ ...current, ...edits }))}>{settingsContent}</DemoSandbox> : settingsContent : clipperSettings}</SettingsDrawer>}
   </div>
 }

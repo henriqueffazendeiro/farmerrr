@@ -9,7 +9,7 @@ import ban from './ban-clipper-dialog.module.css'
 import { BAN_GIF } from '@/components/clipper/banned-popup'
 
 /** Pop-up do streamer para banir um clipper (por tempo indeterminado): só pede o motivo. */
-export function BanClipperDialog({ leaderboardId, participantId, name, onClose }: { leaderboardId: string; participantId: string; name: string; onClose: () => void }) {
+export function BanClipperDialog({ leaderboardId, participantId, name, onClose, onConfirm }: { leaderboardId: string; participantId: string; name: string; onClose: () => void; /** Demonstração: bane só no ecrã, sem ir ao servidor. */ onConfirm?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -30,6 +30,7 @@ export function BanClipperDialog({ leaderboardId, participantId, name, onClose }
     event.preventDefault()
     if (!reason.trim()) { setError('Escreve o motivo do banimento.'); return }
     setError('')
+    if (onConfirm) { onConfirm(); onClose(); return }
     startTransition(async () => {
       const result = await banClipperAction(leaderboardId, participantId, { reason: reason.trim() })
         .catch(() => ({ ok: false as const, error: 'Não foi possível banir o clipper. Tenta novamente.' }))

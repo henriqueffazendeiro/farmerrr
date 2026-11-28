@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useProfileImageDraft } from './profile-image-draft'
+import { useDemoSandbox } from '@/components/leaderboard/demo-sandbox'
 import { AlertCircle, Plus, Trash2 } from 'lucide-react'
 import type { LeaderboardState } from '@/lib/leaderboards/actions'
 import type { Leaderboard, Reward } from '@/lib/db/types'
@@ -26,11 +27,16 @@ type Props = {
 
 export function LeaderboardForm({
   mode,
-  action,
+  action: serverAction,
   creatorName,
-  leaderboard,
-  rewards = [],
+  leaderboard: serverLeaderboard,
+  rewards: serverRewards = [],
 }: Props) {
+  // Página de demonstração: o mesmo formulário, mas guarda só no ecrã (e mostra o que já foi mudado nesta visita).
+  const sandbox = useDemoSandbox()
+  const action = sandbox?.save ?? serverAction
+  const leaderboard = sandbox?.leaderboard ?? serverLeaderboard
+  const rewards = sandbox?.rewards ?? serverRewards
   const imageDraft = useProfileImageDraft()
   const router = useRouter()
   const pathname = usePathname()
@@ -55,7 +61,12 @@ export function LeaderboardForm({
       const result = await action(previous, data)
       if (!result.success) return result
       setSavedSnapshot(submitted)
-      if (imageDraft?.file) {
+      if (imageDraft?.file && sandbox) {
+        const url = URL.createObjectURL(imageDraft.file)
+        imageDraft.setSavedUrl(url)
+        imageDraft.setFile(null)
+        sandbox.onImage(url)
+      } else if (imageDraft?.file) {
         const upload = new FormData()
         upload.set('avatar', imageDraft.file)
         const response = await fetch('/api/profile/avatar', { method: 'POST', body: upload })
@@ -81,7 +92,7 @@ export function LeaderboardForm({
       : 'Europe/Lisbon'
 
   return (
-    <form action={formAction} className="space-y-6 [&_label]:text-xs [&_label]:font-normal [&_label]:text-fg-muted">
+    <form action={formAction} data-demo-allowed className="space-y-6 [&_label]:text-xs [&_label]:font-normal [&_label]:text-fg-muted">
       {leaderboard ? <input type="hidden" name="id" value={leaderboard.id} /> : null}
       <input type="hidden" name="timezone" value={leaderboard?.timezone ?? timezone} />
       {/* As competições são sempre mensais e automáticas (do dia 1 ao último dia de cada mês): não há datas a escolher. */}

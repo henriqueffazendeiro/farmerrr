@@ -57,7 +57,7 @@ export async function creatorHasAccess(creatorId: string) {
   if (!billingConfigured()) return true
   const db = createAdminClient()
   const { data: creator } = await db.from('creators').select('owner_id').eq('id', creatorId).maybeSingle()
-  if (!creator) return false
+  if (!creator?.owner_id) return false
   return isActive(await getSubscription(creator.owner_id))
 }
 

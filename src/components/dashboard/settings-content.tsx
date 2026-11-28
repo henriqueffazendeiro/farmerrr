@@ -5,6 +5,8 @@ import { StreamConnections } from '@/components/dashboard/stream-connections'
 import { AccountSettings } from '@/components/dashboard/account-settings'
 import { ProfileImageDraft } from '@/components/dashboard/profile-image-draft'
 import { getMyCreator, getOwnedLeaderboard, getRewards } from '@/lib/db/queries'
+import { createAdminClient } from '@/lib/supabase/admin'
+import type { Creator, Leaderboard } from '@/lib/db/types'
 import {
   updateLeaderboardAction,
 } from '@/lib/leaderboards/actions'
@@ -13,14 +15,23 @@ import { signOutAction } from '@/lib/auth/actions'
 import { openBillingPortal } from '@/lib/billing/actions'
 import { StreamerPrizes } from '@/components/prizes/streamer-prizes'
 
-export async function SettingsContent({ id, streams, premios }: { id: string; streams?: string; premios?: string }) {
-  const [leaderboard, creator] = await Promise.all([getOwnedLeaderboard(id), getMyCreator()])
+/** Página de demonstração (sem dono): a competição e o creator lidos diretamente, sem conta. */
+async function demoBoard(id: string) {
+  const db = createAdminClient()
+  const { data: leaderboard } = await db.from('leaderboards').select('*').eq('id', id).single<Leaderboard>()
+  const { data: creator } = leaderboard ? await db.from('creators').select('*').eq('id', leaderboard.creator_id).single<Creator>() : { data: null }
+  return [leaderboard, creator] as const
+}
+
+/** `demo`: as mesmas definições, para a página de demonstração (as ações são travadas no browser pelo DemoSandbox). */
+export async function SettingsContent({ id, streams, premios, demo = false }: { id: string; streams?: string; premios?: string; demo?: boolean }) {
+  const [leaderboard, creator] = demo ? await demoBoard(id) : await Promise.all([getOwnedLeaderboard(id), getMyCreator()])
   if (!leaderboard) notFound()
   if (!creator) redirect('/dashboard/inicio')
 
   const [rewards, account, prizes] = await Promise.all([
     getRewards(id),
-    StreamConnections({ creatorId: creator.id, notice: streams }).then(children => AccountSettings({ children })),
+    StreamConnections({ creatorId: creator.id, notice: streams }).then(children => AccountSettings({ children, demo: demo ? creator : undefined })),
     StreamerPrizes({ board: leaderboard, notice: premios }),
   ])
 

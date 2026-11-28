@@ -1,6 +1,7 @@
 import 'server-only'
 import { getCreatorOf, getLeaderboardBySlug, getRewards, getVideos } from '@/lib/leaderboards/public-data'
 import { getCurrentUser } from '@/lib/supabase/server'
+import { SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { ALL_TIME, currentPeriodKey, periodBounds } from '@/lib/period'
 import type { VideoRow } from '@/lib/db/board'
 
@@ -40,9 +41,11 @@ const sum = (videos: VideoRow[], field: 'latest_views' | 'latest_likes') => vide
 export async function loadCompetitionInsights(slug: string, periodKey: string): Promise<CompetitionInsights | null> {
   const lb = await getLeaderboardBySlug(slug)
   if (!lb) return null
-  // Só o streamer (dono da página) vê as estatísticas.
-  const [creator, user] = await Promise.all([getCreatorOf(lb), getCurrentUser()])
-  if (!user || !creator || user.id !== creator.owner_id) return null
+  // Só o streamer (dono da página) vê as estatísticas. Na página de demonstração, toda a gente.
+  if (lb.slug !== SANDBOX_SLUG) {
+    const [creator, user] = await Promise.all([getCreatorOf(lb), getCurrentUser()])
+    if (!user || !creator || user.id !== creator.owner_id) return null
+  }
   const tz = lb.timezone || 'Europe/Lisbon'
   // Todos os meses desde o início da competição (não só o atual, como nos separadores da página).
   const periods: string[] = [ALL_TIME]
