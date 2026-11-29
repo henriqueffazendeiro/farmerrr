@@ -77,7 +77,7 @@ export function InsightsDrawer({ slug, periodKey, onClose }: { slug: string; per
         <h2 aria-live="polite">{period === ALL_TIME ? 'De sempre' : new Date(`${period}-15T12:00:00Z`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2>
         <button type="button" className={styles.iconButton} aria-label="Mês seguinte" disabled={!newer} onClick={() => newer && choose(newer)}><ChevronRight size={16} aria-hidden="true" /></button>
       </div>
-      <span>{period === ALL_TIME ? 'desde o primeiro clip' : isCurrent ? 'até hoje' : 'mês completo'}</span>
+      <span>{period === ALL_TIME ? 'desde o primeiro clip' : !periods.length ? '' : isCurrent ? 'até hoje' : 'mês completo'}</span>
     </div>
 
     {error ? <div className={styles.empty} role="alert">Não foi possível carregar as estatísticas.<button type="button" onClick={() => { setError(false); setAttempt(value => value + 1) }}>Tentar novamente</button></div>
@@ -86,10 +86,10 @@ export function InsightsDrawer({ slug, periodKey, onClose }: { slug: string; per
       : <div className={styles.charts}>
         {cpm != null && data.prize && <InsightsChart title="Custo por 1000 views" kind="area" data={cpmSeries} format={value => money(Math.round(value), data.prize?.currency)}
           value={cpm} change={cpmChange} invert />}
-        <InsightsChart title="Views" kind="area" data={series('views')} format={compactNumber} unit="views" value={data.totals.views} change={data.changes.views} />
+        <InsightsChart title="Views" kind="area" data={series('views')} format={compactNumber} value={data.totals.views} change={data.changes.views} />
         <InsightsChart title={perDay ? 'Clips por dia' : 'Clips por mês'} kind="bar" data={points.map(point => ({ label: point.label, value: point.clips }))} format={compactNumber}
           unit="clips" value={data.totals.clips} change={data.changes.clips} />
-        <InsightsChart title="Likes" kind="area" data={series('likes')} format={compactNumber} unit="likes" value={data.totals.likes} change={data.changes.likes} />
+        <InsightsChart title="Likes" kind="area" data={series('likes')} format={compactNumber} value={data.totals.likes} change={data.changes.likes} />
       </div>}
   </SettingsDrawer>
 }

@@ -5,7 +5,7 @@
 .iconButton { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-ui); background: transparent; color: #9c9ca8; }
 .iconButton:hover:not(:disabled) { background: #1c1c20; color: #f4f4f6; }
 .iconButton:disabled { opacity: .35; cursor: default; }
-.empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 0; color: var(--color-fg-muted); font-size: 14px; text-align: center; }
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 40px 0; color: var(--color-fg-muted); font-size: 14px; text-align: center; }
 .empty button { color: var(--color-fg); text-decoration: underline; text-underline-offset: 4px; }
 
 
