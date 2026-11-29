@@ -56,6 +56,8 @@ export async function checkoutUrl({ userId, email, plan, next, cancel, metadata 
   const free = await freeDaysAvailable(current?.stripe_subscription_id ?? null, customer)
   const session = await stripe().checkout.sessions.create({
     mode: 'subscription', customer, client_reference_id: userId, locale: 'pt', metadata,
+    // Sempre em euros: sem isto o Stripe converte para a moeda local do IP (ex.: libras no Reino Unido).
+    adaptive_pricing: { enabled: false },
     line_items: [{ price: priceFor(plan), quantity: 1 }],
     payment_method_collection: 'always',
     subscription_data: { metadata: { profile_id: userId },
