@@ -6,24 +6,28 @@ import { Container } from '@/components/ui/container'
 
 const QUESTIONS = [
   {
-    question: 'O que é o FarmeRRR?',
-    answer: 'Trabalhamos com a API do TikTok para acompanhar e contabilizar automaticamente as estatísticas dos clips relacionados com a tua stream. Assim, tens num só lugar uma visão clara do desempenho dos teus clips, dos teus clippers e do alcance que estão a gerar.',
+    question: 'O que é o farmerrr?',
+    answer: 'É uma plataforma que transforma os clips da tua comunidade numa competição mensal. Ligamo-nos às principais plataformas de vídeo e de streaming para recolher automaticamente as estatísticas dos clips e das tuas lives, e reunimos tudo numa página pública: a classificação dos clippers, o alcance gerado e o desempenho de cada stream.',
   },
   {
     question: 'Como começo uma competição?',
-    answer: 'Defines os prémios e as regras que queres usar. Depois, partilhas a tua página com a comunidade e nós tratamos de acompanhar os clips e atualizar a competição ao longo do mês. BTW, demora apenas 5 minutos.',
+    answer: 'Crias a tua conta, defines o nome da página, os prémios e as regras, e partilhas o link com a tua comunidade. A partir daí, a classificação atualiza-se sozinha ao longo do mês. A configuração demora apenas 1 minuto.',
   },
   {
     question: 'Como é que os clippers participam?',
-    answer: 'Basta clicar no botão “Participar” e ligar a conta de TikTok ao website. A partir daí, os clips publicados ficam associados à competição de forma simples e direta.',
+    answer: 'Abrem a tua página, carregam em “Participar” e ligam a conta onde publicam os clips. A partir desse momento, os clips publicados contam automaticamente para a competição, sem formulários nem envios manuais.',
   },
   {
     question: 'Como funcionam os ratings?',
     answer: 'É uma espécie de IMDb das tuas streams: cada live tem uma nota de 1 a 10, que junta os votos da comunidade (65%) e o desempenho dos clips dessa live face às tuas outras lives (35%). Para um clip contar, basta pôr o dia da live na descrição, por exemplo #20/11.',
   },
   {
-    question: 'Como funciona a entrega dos prémios?',
-    answer: 'A entrega dos prémios pode ser feita de forma automática, através de depósito, ou manualmente. Nesse caso, podes utilizar o contacto indicado por cada clipper para combinar diretamente a entrega do prémio.',
+    question: 'Como são entregues os prémios?',
+    answer: 'No fim de cada mês, pagas os prémios diretamente na plataforma, por cartão ou Multibanco, e cada vencedor levanta o seu para a conta bancária, de forma segura através do Stripe. Se preferires, podes combinar a entrega diretamente com os vencedores e marcar os prémios como entregues.',
+  },
+  {
+    question: 'Quanto custa?',
+    answer: 'O plano mensal custa 25 € e o anual 200 €, o que representa uma poupança de 100 € por ano. Começas com 14 dias grátis e não há fidelização: podes cancelar quando quiseres.',
   },
 ]
 
