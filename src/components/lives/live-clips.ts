@@ -38,9 +38,6 @@ export function liveTagFor(date: string): string {
   return `#${Number(date.slice(8, 10))}/${Number(date.slice(5, 7))}`
 }
 
-/** Bónus na nota da live pelos clips associados: cresce cada vez mais devagar, no máximo +1,0 (15 clips). */
-export const clipBonus = (count: number) => Math.min(1, Math.log2(1 + Math.max(0, count)) / 4)
-
 export function topClipsForLive(clips: LiveClip[], liveDate: string, limit = 4): LiveClip[] {
   return clips.filter(clip => clip.liveDate === liveDate)
     .sort((a, b) => b.views - a.views || a.id.localeCompare(b.id))

@@ -4,6 +4,7 @@ import { StreamerLeaderboard } from '@/components/leaderboard/streamer-leaderboa
 import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard } from '@/lib/leaderboards/public-data'
 import { SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { liveDateFromCaption, type LiveClip } from '@/components/lives/live-clips'
+import { withPerformance } from '@/components/lives/scale'
 import { ALL_TIME, availablePeriods, currentPeriodEnd } from '@/lib/period'
 import { getCreatorLives, getCreatorPlatform } from '@/lib/streams/data'
 import { getCurrentUser } from '@/lib/supabase/server'
@@ -103,12 +104,12 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     }
   }
   const clips = videos.wall.map(toClip)
-  // Cada live fica com os clips que têm o dia dela na descrição; o número de clips dá bónus na nota.
+  // Cada live fica com os clips que têm o dia dela na descrição; o desempenho desses clips face às outras lives entra na nota.
   const byLiveDate = new Map<string, LiveClip[]>()
   for (const clip of videos.all.map(toClip)) {
     if (clip.liveDate) byLiveDate.set(clip.liveDate, [...byLiveDate.get(clip.liveDate) ?? [], clip])
   }
-  const lives = baseLives.map(live => {
+  const lives = withPerformance(baseLives, live => byLiveDate.get(live.date) ?? []).map(live => {
     const tagged = byLiveDate.get(live.date) ?? []
     return { ...live, clips: tagged.slice(0, 24), clipCount: tagged.length }
   })
