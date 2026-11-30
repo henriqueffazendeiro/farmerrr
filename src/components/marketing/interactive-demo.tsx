@@ -50,8 +50,16 @@ export function InteractiveDemo() {
 
   // Diz à página do demo se a janela está pequena (não expandida), para alargar a aba lateral (ex.: ao abrir um clipper).
   const markFrame = () => {
-    const root = preview.current?.contentDocument?.documentElement
-    if (!root) return
+    const doc = preview.current?.contentDocument
+    const root = doc?.documentElement
+    if (!doc || !root) return
+    // A página dentro da janela faz scroll sem barra visível (também no recap).
+    if (!doc.getElementById('demo-no-scrollbar')) {
+      const style = doc.createElement('style')
+      style.id = 'demo-no-scrollbar'
+      style.textContent = 'html,body{scrollbar-width:none;scrollbar-gutter:auto}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}'
+      doc.head.appendChild(style)
+    }
     if (expanded) delete root.dataset.demoCollapsed
     else root.dataset.demoCollapsed = ''
   }
