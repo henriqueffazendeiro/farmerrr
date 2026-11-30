@@ -13,7 +13,7 @@ type PlayerVideo = { provider_video_id?: string; url: string | null; caption: st
 export function TikTokPlayer({ video, onClose, onPrevious, onNext, docked: dock = false }: { video: PlayerVideo; onClose: () => void; onPrevious?: () => void; onNext?: () => void; docked?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   // Ao lado da aba só quando há espaço; no telemóvel a aba ocupa o ecrã todo e o vídeo abre por cima, como sempre.
-  const [docked] = useState(() => dock && window.matchMedia('(min-width: 900px)').matches)
+  const [docked] = useState(() => dock && window.matchMedia('(min-width: 1024px)').matches)
   const videoId = video.provider_video_id && /^\d+$/.test(video.provider_video_id) ? video.provider_video_id : video.url?.match(/\/(?:video|embed\/v2|player\/v1)\/(\d+)/)?.[1]
   // Vídeos inventados da página de demonstração: não há TikTok para mostrar.
   const isDemo = /^(demo|ficticio)-/.test(video.provider_video_id ?? '')
