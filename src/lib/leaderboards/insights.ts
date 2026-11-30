@@ -48,7 +48,8 @@ export async function loadCompetitionInsights(slug: string, periodKey: string): 
   }
   const tz = lb.timezone || 'Europe/Lisbon'
   // Todos os meses desde o início da competição (não só o atual, como nos separadores da página).
-  const periods: string[] = [ALL_TIME]
+  // Competições mensais: só meses (sem "De sempre"). Só as antigas, sem meses, ficam com o período único.
+  const periods: string[] = lb.period_mode === 'monthly' ? [] : [ALL_TIME]
   if (lb.period_mode === 'monthly') {
     const current = currentPeriodKey(lb)
     let key = dayKey(new Date(lb.starts_at), tz).slice(0, 7)

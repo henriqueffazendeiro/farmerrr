@@ -48,7 +48,7 @@ export function InsightsDrawer({ slug, periodKey, onClose }: { slug: string; per
 
   const data = loaded?.period === period ? loaded.data : null
   const isCurrent = period !== ALL_TIME && periods[0] === period
-  // Meses do mais recente para o mais antigo. Em "De sempre" (aberto pelo separador da página), a seta da direita leva ao mês atual.
+  // Meses do mais recente para o mais antigo ("De sempre" só existe nas competições antigas, sem meses).
   const months = periods.filter(key => key !== ALL_TIME)
   const index = months.indexOf(period)
   const older = index >= 0 ? months[index + 1] : undefined

@@ -233,6 +233,8 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const clippers = (dataset?.clippers ?? serverClippers).filter(row => !demoBanned.has(row.participantId))
   const totals = dataset?.totals ?? serverTotals
   const isHistory = periodKey === ALL_TIME && periods.length > 1
+  // As estatísticas são só por mês: no separador "De sempre" abrem no mês atual.
+  const insightsPeriod = periodKey === ALL_TIME ? currentPeriod : periodKey
   const activeTab = sort === 'media' ? 'media' : isHistory ? 'history' : 'views'
   const [isPending, startTransition] = useTransition()
   const [shownTab, setShownTab] = useOptimistic(activeTab)
@@ -327,7 +329,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
             </>
             // Só o streamer abre as estatísticas; para os outros os cartões continuam só informativos.
             return isOwner ? <button type="button" className={summary.stat} key={stat.label} onClick={() => setInsightsOpen(true)}
-              onPointerEnter={() => { loadInsights(lb.slug, periodKey).catch(() => {}) }} aria-haspopup="dialog" title="Ver estatísticas">{content}</button>
+              onPointerEnter={() => { loadInsights(lb.slug, insightsPeriod).catch(() => {}) }} aria-haspopup="dialog" title="Ver estatísticas">{content}</button>
               : <div className={summary.stat} key={stat.label}>{content}</div>
           })}
       </section>
@@ -427,7 +429,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
       </ol>
       <p className={styles.rulesWarning}>Views compradas, clips copiados de outras pessoas ou vídeos que não são sobre {name} levam à desqualificação.</p>
     </SettingsDrawer>}
-    {insightsOpen && isOwner && <InsightsDrawer key={periodKey} slug={lb.slug} periodKey={periodKey} onClose={() => setInsightsOpen(false)} />}
+    {insightsOpen && isOwner && <InsightsDrawer key={insightsPeriod} slug={lb.slug} periodKey={insightsPeriod} onClose={() => setInsightsOpen(false)} />}
     {selectedClipper && <ClipperDialog key={`${selectedClipper.participantId}-${periodKey}`} clipper={selectedClipper} slug={lb.slug} periodKey={periodKey} onClose={() => setSelectedClipper(null)}
       onBan={isOwner && (!demo || sandbox) ? () => { setBanTarget(selectedClipper); setSelectedClipper(null) } : undefined} />}
     {banTarget && <BanClipperDialog key={banTarget.participantId} leaderboardId={lb.id} participantId={banTarget.participantId} name={banTarget.displayName} onClose={() => setBanTarget(null)}

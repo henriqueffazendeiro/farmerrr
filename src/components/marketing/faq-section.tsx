@@ -25,10 +25,6 @@ const QUESTIONS = [
     question: 'Como são entregues os prémios?',
     answer: 'No fim de cada mês, pagas os prémios diretamente na plataforma, por cartão ou Multibanco, e cada vencedor levanta o seu para a conta bancária, de forma segura através do Stripe. Se preferires, podes combinar a entrega diretamente com os vencedores e marcar os prémios como entregues.',
   },
-  {
-    question: 'Quanto custa?',
-    answer: 'O plano mensal custa 25 € e o anual 200 €, o que representa uma poupança de 100 € por ano. Começas com 14 dias grátis e não há fidelização: podes cancelar quando quiseres.',
-  },
 ]
 
 /** `contained`: a linha de cima fica dentro da largura máxima do conteúdo (em vez de atravessar o ecrã). */

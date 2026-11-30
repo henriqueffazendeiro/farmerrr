@@ -52,12 +52,15 @@
 .demo strong { font-size: 22px; font-weight: 700; color: var(--color-fg); }
 .demo span { max-width: 22ch; font-size: 14px; line-height: 1.4; color: var(--color-fg-muted); }
 .unavailable { padding: 24px; font-size: 14px; color: var(--color-fg-muted); }
-/* Ao lado da aba lateral (sem fundo escuro nem bloqueio): encostado à esquerda dela, centrado na altura. */
+/* Ao lado da aba lateral (sem fundo escuro nem bloqueio), centrado na altura.
+   Ecrãs grandes: fica no meio do ecrã, no mesmo sítio de quando abre sozinho, se couber sem tocar na aba.
+   Senão, encosta-se à esquerda da aba (24px de folga). 100% = largura da aba. */
 .docked {
+  --player-width: min(472px, calc((100dvh - 40px) * 9 / 16 + 52px), calc(100vw - 100% - 48px));
   position: absolute;
   top: 50%;
-  right: calc(100% + 24px);
-  width: min(472px, calc((100dvh - 40px) * 9 / 16 + 52px), calc(100vw - 100% - 48px));
+  right: calc(100% + max(24px, 50vw - 100% - var(--player-width) / 2));
+  width: var(--player-width);
   transform: translateY(-50%);
   color: var(--color-fg);
 }
