@@ -17,9 +17,6 @@ const sections: LegalSection[] = [
     title: 'Âmbito',
     content: <>
       <p>
-        O {LEGAL.brand} é explorado por {LEGAL.entity}, NIF {LEGAL.taxId}, com sede em {LEGAL.address}.
-      </p>
-      <p>
         Estes Termos regulam a utilização do site, das páginas de competição, do painel do streamer e do programa para
         computador (o &quot;Serviço&quot;). O tratamento de dados pessoais é descrito na{' '}
         <Link href="/legal/privacidade">Política de Privacidade</Link>.
@@ -253,7 +250,7 @@ const sections: LegalSection[] = [
         Aplica-se a lei portuguesa, sem prejuízo das normas imperativas de proteção do consumidor do país de residência.
       </p>
       <ul>
-        <li>Resolução alternativa de litígios de consumo: {LEGAL.adrEntity}. Informação em <a href="https://www.consumidor.gov.pt" target="_blank" rel="noreferrer">consumidor.gov.pt</a>.</li>
+        <li>Resolução alternativa de litígios de consumo: informação em <a href="https://www.consumidor.gov.pt" target="_blank" rel="noreferrer">consumidor.gov.pt</a>.</li>
         <li><a href="https://www.livroreclamacoes.pt" target="_blank" rel="noreferrer">Livro de Reclamações Eletrónico</a>.</li>
         <li>Tribunais competentes: os tribunais portugueses, salvo disposição legal em contrário.</li>
       </ul>
@@ -265,7 +262,6 @@ const sections: LegalSection[] = [
     content: <ul>
       <li>Apoio: {support}</li>
       <li>Privacidade: <a href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a></li>
-      <li>Morada: {LEGAL.address}</li>
     </ul>,
   },
 ]

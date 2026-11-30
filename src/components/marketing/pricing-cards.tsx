@@ -110,7 +110,7 @@ export function PricingCards({ checkout, className }: { checkout?: { action: (fo
             />
             <span className="font-medium text-fg">{plan.extra.label}</span>
             {'badge' in plan.extra ? (
-              <span className="ml-auto inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xs bg-[#dcf7cd] px-2 text-[11px] leading-none font-[300] text-[#6f995d]">
+              <span className="ml-auto inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xs bg-[#dcf7cd] px-2 text-[11px] leading-none font-semibold text-[#6f995d]">
                 {/* Corta o espaço acima/abaixo das letras para ficarem centradas igual em todos os aparelhos. */}
                 <span className="[text-box:trim-both_cap_alphabetic]">{plan.extra.badge}</span>
                 <LoaderCircle aria-hidden="true" strokeWidth={3} className="h-3 w-3 motion-safe:[animation:spin_2s_linear_infinite]" />

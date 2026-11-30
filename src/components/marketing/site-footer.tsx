@@ -24,7 +24,7 @@ const FOOTER_GROUPS: { title: string; links: FooterLink[] }[] = [
     title: 'Recursos',
     links: [
       { href: '/#faq', label: 'Perguntas frequentes' },
-      { href: 'mailto:suporte@farmerrr.app', label: 'Contacto' },
+      { href: 'mailto:farmerrr.support@gmail.com', label: 'Contacto' },
     ],
   },
   {

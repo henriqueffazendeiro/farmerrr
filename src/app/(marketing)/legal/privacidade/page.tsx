@@ -16,7 +16,7 @@ const sections: LegalSection[] = [
     id: 'responsavel',
     title: 'Responsável pelo tratamento',
     content: <p>
-      {LEGAL.entity}, NIF {LEGAL.taxId}, {LEGAL.address}. Contacto para questões de privacidade: {privacy}.
+      O responsável pelo tratamento dos dados é o {LEGAL.brand}. Contacto para questões de privacidade: {privacy}.
     </p>,
   },
   {

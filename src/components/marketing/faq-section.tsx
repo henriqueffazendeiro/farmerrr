@@ -19,7 +19,7 @@ const QUESTIONS = [
   },
   {
     question: 'Como funcionam os ratings?',
-    answer: 'Decidimos criar uma espécie de IMDb das tuas streams, como forma de gerar também mais conteúdo para a tua comunidade. Em cada stream, podes consultar o rating atribuído e rever todos os clips associados.',
+    answer: 'É uma espécie de IMDb das tuas streams: cada live tem uma nota de 1 a 10, que junta os votos da comunidade (65%) e o desempenho dos clips dessa live face às tuas outras lives (35%). Para um clip contar, basta pôr o dia da live na descrição, por exemplo #20/11.',
   },
   {
     question: 'Como funciona a entrega dos prémios?',
