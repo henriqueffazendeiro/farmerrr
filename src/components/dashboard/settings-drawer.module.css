@@ -84,6 +84,12 @@
   .content { padding: 28px 20px calc(28px + env(safe-area-inset-bottom)); }
 }
 
+/* Portáteis e monitores mais pequenos: 30vw ficava estreito demais, por isso a aba nunca fica abaixo de 600px
+   (≈47% em 1280px, ≈44% em 1366px, ≈40% em 1536px); a partir de 2000px volta aos 30vw. Tablets e telemóveis não mudam. */
+@media (min-width: 1024px) {
+  .drawer { width: max(30vw, 600px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .drawer[open], .drawer::backdrop { animation: none; }
 }
