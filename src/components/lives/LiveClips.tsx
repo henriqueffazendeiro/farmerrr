@@ -85,8 +85,9 @@ export function LiveClips({ live, lives, month, today, clips: tracked }: { live?
   const clipsFor = (value: Period): LiveClip[] => value === 'live' ? (live ? topClipsForLive(live.clips ?? [], live.date, Infinity) : [])
     : tracked ? tracked.filter(clip => inPeriod(clip.publishedAt, value)).sort(byViews)
     : lives.filter(item => inPeriod(item.date, value)).flatMap(item => item.clips ?? []).sort(byViews)
-  // Até o visitante escolher, abre no primeiro separador que tenha clips.
-  const period: Period = chosen ?? (['live', 'week', 'month', 'all'] as const).find(value => clipsFor(value).length > 0) ?? 'live'
+  // Ao abrir a página, fica no primeiro separador que tenha clips; depois disso não muda sozinho (nem ao trocar de mês).
+  const [initial] = useState<Period>(() => (['live', 'week', 'month', 'all'] as const).find(value => clipsFor(value).length > 0) ?? 'live')
+  const period: Period = chosen ?? initial
   const setPeriod = (value: Period) => setChosen(value)
   const selectionKey = `${period}:${month}:${weekStart}:${live?.date ?? ''}`
   const clips = clipsFor(period)

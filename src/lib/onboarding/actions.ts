@@ -8,6 +8,7 @@ import { trackingRateKey } from '@/lib/auth/rate-key'
 import { onboardingSchema, type OnboardingInput } from './schema'
 import { billingConfigured, getSubscription, isActive, type Plan } from '@/lib/billing/stripe'
 import { checkoutUrl } from '@/lib/billing/checkout'
+import { redeemInvite } from '@/lib/billing/invites'
 import { createOnboardingPage, encodeOnboarding, existingPageSlug } from './create'
 
 /** `next`: o Checkout do Stripe (com a faturação ligada, a página só é criada depois do pagamento). */
@@ -30,7 +31,8 @@ export async function finishOnboarding(input: OnboardingInput, plan: Plan = 'mon
     const snapshot = await readPublicChannel(values.platform, url, { history: true })
     // Com a faturação ligada e sem subscrição: a página só é criada depois do pagamento.
     // As respostas ficam guardadas no Checkout do Stripe e a página é criada no regresso.
-    if (billingConfigured() && !isActive(await getSubscription(user.id))) {
+    // Com um link de convite aberto neste browser, a conta fica com acesso gratuito e salta o Checkout.
+    if (billingConfigured() && !isActive(await getSubscription(user.id)) && !await redeemInvite(user.id)) {
       const yearly = plan === 'yearly'
       return { next: await checkoutUrl({ userId: user.id, email: user.email, plan: yearly ? 'yearly' : 'monthly', next: '/dashboard',
         cancel: `/dashboard/novo?pagamento=cancelado${yearly ? '&plano=anual' : ''}`, metadata: encodeOnboarding(values) }) }

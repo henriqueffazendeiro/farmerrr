@@ -326,6 +326,7 @@ export type Database = {
       prize_payouts: Table<PrizePayout, 'payment_id' | 'position' | 'amount_cents'>
       sync_jobs: Table<SyncJob, 'social_account_id' | 'kind'>
       reserved_slugs: Table<{ slug: string }, 'slug'>
+      courtesy_invites: Table<{ code: string; note: string | null; created_at: string; used_by: string | null; used_at: string | null }, 'code'>
     }
     Views: {
       social_accounts_public: {

@@ -132,14 +132,17 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
   const [tooltip, setTooltip] = useState<Tooltip | null>(null)
   const side = useRef<HTMLElement>(null)
   const lives = demo ? fixtures : initialLives
-  const months = [...new Set(lives.map(live => live.date.slice(0, 7)))].sort()
+  // O mês atual entra sempre, mesmo sem lives ainda (ex.: dia 1): senão, depois de recuar não se conseguia voltar a ele.
+  const months = [...new Set([...lives.map(live => live.date.slice(0, 7)), today.slice(0, 7)])].sort()
   const monthLives = lives.filter(live => live.date.startsWith(month))
     .map(live => demo ? withVote(live, votes[live.date]) : live.id && ratings[live.id] ? { ...live, ...ratings[live.id] } : live)
   const live = monthLives.find(item => (item.id ?? item.date) === selected) ?? monthLives[monthLives.length - 1]
   const [year, monthNumber] = month.split('-').map(Number)
   const days = new Date(year, monthNumber, 0).getDate()
-  const previous = months.filter(value => value < month).at(-1)
-  const next = months.find(value => value > month)
+  // Para trás pode-se recuar sem limite (meses sem lives aparecem vazios); para a frente vai até ao último mês com lives ou ao mês atual.
+  const shift = (delta: number) => { const d = new Date(Date.UTC(year, monthNumber - 1 + delta, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}` }
+  const previous = shift(-1)
+  const next = month < months[months.length - 1] ? shift(1) : undefined
 
   useEffect(() => { setMonth(initialMonth); setSelected(null); setTooltip(null) }, [initialMonth])
   useEffect(() => {
@@ -201,7 +204,7 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
           <h3 className={styles.title} title={live.title}>{live.title}</h3>
           <div className={styles.date}>{dateOf(live.date).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
           <LiveTag date={live.date} />
-          {!live.open && (demo || !!live.count || live.isLive) && <p className={styles.closed}>{demo || live.count ? 'A votação desta live já fechou.' : 'Esta transmissão está em direto.'}</p>}
+          {!live.open && !demo && !live.count && live.isLive && <p className={styles.closed}>Esta transmissão está em direto.</p>}
           {live.vod
             ? <a className={styles.vod} href={live.vod} target="_blank" rel="noopener noreferrer">{vodLabel(live)}</a>
             : <span className={`${styles.vod} ${styles.vodOff}`} aria-disabled="true">VOD indisponível</span>}

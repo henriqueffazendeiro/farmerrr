@@ -15,7 +15,8 @@
     "stripe:setup": "node scripts/setup-stripe.cjs",
     "vercel:prod": "node scripts/configure-vercel-production.cjs",
     "test:billing": "node --test scripts/test-billing.cjs",
-    "test:prizes": "node --test scripts/test-prizes.cjs"
+    "test:prizes": "node --test scripts/test-prizes.cjs",
+    "convite": "node scripts/create-invite.cjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.382",

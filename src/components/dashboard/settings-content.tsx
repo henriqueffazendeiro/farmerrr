@@ -13,7 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { signOutAction } from '@/lib/auth/actions'
 import { openBillingPortal } from '@/lib/billing/actions'
-import { StreamerPrizes } from '@/components/prizes/streamer-prizes'
+import { streamerPrizeNotices } from '@/components/prizes/streamer-prizes'
 
 /** Página de demonstração (sem dono): a competição e o creator lidos diretamente, sem conta. */
 async function demoBoard(id: string) {
@@ -29,10 +29,9 @@ export async function SettingsContent({ id, streams, premios, demo = false }: { 
   if (!leaderboard) notFound()
   if (!creator) redirect('/dashboard/inicio')
 
-  const [rewards, account, prizes] = await Promise.all([
+  const [rewards, account] = await Promise.all([
     getRewards(id),
     StreamConnections({ creatorId: creator.id, notice: streams }).then(children => AccountSettings({ children, demo: demo ? creator : undefined })),
-    StreamerPrizes({ board: leaderboard, notice: premios }),
   ])
 
   // Esta função é chamada diretamente pela página (não como <SettingsContent />), por isso o React
@@ -50,7 +49,8 @@ export async function SettingsContent({ id, streams, premios, demo = false }: { 
         rewards={rewards}
       />
 
-      <Fragment key="prizes">{prizes}</Fragment>
+      {/* Sem a lista de prémios pagos: só fica o aviso de quando o pagamento falha (pagar faz-se no aviso da página pública). */}
+      {premios && streamerPrizeNotices[premios] && <p key="prizes" role="status" className="mt-6 text-sm">{streamerPrizeNotices[premios]}</p>}
 
       {/* ─── Conta ─────────────────────────────────────────────────────── */}
       <section key="conta" aria-labelledby="conta-title" className="mt-6 pt-6">

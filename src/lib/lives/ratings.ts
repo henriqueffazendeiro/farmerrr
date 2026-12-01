@@ -24,10 +24,17 @@ export async function ensureVoterHash() {
   return hashVoter(id)
 }
 
-const monthIn = (date: Date, timezone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit' }).format(date)
+const dayIn = (date: Date, timezone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
 
-/** A votação de uma live fica aberta desde o início da live até ao fim desse mês, no fuso da competição. */
+/**
+ * A votação de uma live fica aberta durante um mês, no fuso da competição: desde o início da live até ao fim do mesmo dia
+ * do mês seguinte (live a 30/11 → vota-se até 30/12). Se esse dia não existir, fecha no último dia do mês (31/01 → 28/02).
+ */
 export function ratingOpen(startedAt: string, timezone: string, now = new Date()) {
   const started = new Date(startedAt)
-  return started.getTime() <= now.getTime() && monthIn(started, timezone) === monthIn(now, timezone)
+  if (started.getTime() > now.getTime()) return false
+  const [year, month, day] = dayIn(started, timezone).split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  const closes = new Date(Date.UTC(year, month, Math.min(day, lastDay))).toISOString().slice(0, 10)
+  return dayIn(now, timezone) <= closes
 }

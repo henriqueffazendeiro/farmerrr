@@ -136,6 +136,10 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     {isOwner && premios === 'pago' && <PageReady param="premios" title="Prémios pagos" celebration="money"
       image="https://cdn.7tv.app/emote/01HRBKB9T000072EX513ZQ4552/4x.png"
       description="Os vencedores já podem levantar os prémios para o IBAN." action="Fechar" />}
+    {/* Pagamento manual ("Marcar como pago"): o mesmo pop-up, para não passar a seco. */}
+    {isOwner && premios === 'entregue' && <PageReady param="premios" title="Prémios pagos" celebration="money"
+      image="https://cdn.7tv.app/emote/01HRBKB9T000072EX513ZQ4552/4x.png"
+      description="Os prémios ficaram registados como entregues. Um novo mês já começou: boa sorte aos teus clippers!" action="Fechar" />}
     {banned && <BannedPopup slug={leaderboard.slug} reason={banned.reason} />}
     {clipperData && !banned && entrou === '1' && <PageReady param="entrou" title="Inscrição feita"
       description="A conta do TikTok está ligada."

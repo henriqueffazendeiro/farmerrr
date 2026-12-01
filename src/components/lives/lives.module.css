@@ -20,7 +20,8 @@
 .section .thumb { aspect-ratio: 16/9; border-radius: var(--radius-ui); overflow: hidden; position: relative; background: var(--surface-2); }
 .section .thumb img { object-fit: cover; }
 .section .badge { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: var(--radius-ui); backdrop-filter: blur(4px); }
-.section .score { display: flex; align-items: center; gap: 6px; margin: 16px 0 8px; }
+/* Mesma altura que a fila de estrelas (estrela + 3px de padding em cima e em baixo), para a secção não mudar de altura entre lives. */
+.section .score { display: flex; align-items: center; gap: 6px; margin: 16px 0 8px; min-height: 32px; box-sizing: content-box; }
 .section .score svg { width: 18px; height: 18px; flex: none; fill: #F5C518; }
 .section .score strong { font-size: 18px; font-weight: 700; line-height: 1; }
 .section .score span { font-size: 15px; color: var(--muted); line-height: 1; }
@@ -95,6 +96,7 @@
   .section .cell { width: 100%; height: 100%; font-size: clamp(19px, 3.6cqw, 27px); }
   .section .heading { font-size: clamp(13px, 2.45cqw, 16px); }
   .section .score strong { font-size: clamp(18px, 5.3cqw, 24px); }
+  .section .score { min-height: calc(clamp(26px, 7.65cqw, 34px) + 6px); }
   .section .rate button svg { width: clamp(26px, 7.65cqw, 34px); height: clamp(26px, 7.65cqw, 34px); }
 }
 @media (max-width: 980px) {
@@ -112,6 +114,6 @@
 /* The product page already supplies the reference's 20px mobile gutter. */
 @media (max-width: 700px) { .section { padding-left: 0; padding-right: 0; } }
 @media (max-width: 520px) { .section .grid { --cw: 52px; --ch: 42px; gap: 7px; }.section .cell { font-size: 16px; } }
-@media (max-width: 380px) { .section .rate button svg { width: 22px; height: 22px; } }
+@media (max-width: 380px) { .section .rate button svg { width: 22px; height: 22px; } .section .score { min-height: 28px; } }
 @media (hover: none) { .section .tip { display: none; } }
 @media (prefers-reduced-motion: reduce) { .section *, .section *::before, .section *::after { transition: none !important; } }

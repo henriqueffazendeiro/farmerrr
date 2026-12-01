@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { publicEnv } from '@/lib/config/env'
+import { redeemInvite } from '@/lib/billing/invites'
 
 export type AuthState = { error?: string; notice?: string }
 
@@ -81,6 +82,9 @@ export async function signUpAction(_prev: AuthState, formData: FormData): Promis
   if (data.user && data.user.identities?.length === 0) {
     return { error: 'Já existe uma conta com este email.' }
   }
+
+  // Link de convite aberto neste browser: a conta fica já com acesso gratuito (mesmo que confirme o email noutro dispositivo).
+  if (data.user) await redeemInvite(data.user.id)
 
   // Com a confirmação de email ativa no Supabase, ainda não há sessão.
   if (!data.session) {
