@@ -208,7 +208,15 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
           {live.vod
             ? <a className={styles.vod} href={live.vod} target="_blank" rel="noopener noreferrer">{vodLabel(live)}</a>
             : <span className={`${styles.vod} ${styles.vodOff}`} aria-disabled="true">VOD indisponível</span>}
-        </div> : <p className={styles.closed}>Este mês ainda não tem lives. Escolhe outro mês.</p>}
+        </div> : <div className={`${styles.detail} ${styles.emptyDetail}`}>
+          {/* Mesmo layout de uma live, vazio (como se estivesse a carregar), para a secção não mudar de altura. */}
+          <div className={styles.thumb}><p className={styles.emptyText}>Este mês ainda não tem lives. Escolhe outro mês.</p></div>
+          <div className={styles.score} aria-hidden="true"><i className={styles.bone} style={{ width: '42%', height: 22 }} /></div>
+          <div className={styles.title} aria-hidden="true"><i className={styles.bone} style={{ width: '68%', height: 24 }} /></div>
+          <div className={styles.date} aria-hidden="true"><i className={styles.bone} style={{ width: '32%', height: 14 }} /></div>
+          <div className={styles.tag} aria-hidden="true"><i className={styles.boneTag} /><p><i className={styles.bone} style={{ width: '78%', height: 12 }} /></p></div>
+          <div className={`${styles.vod} ${styles.boneVod}`} aria-hidden="true" />
+        </div>}
       </aside>
       <div className={styles.gridSide}>
         <div className={styles.gridBox}>

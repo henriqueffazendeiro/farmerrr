@@ -46,6 +46,12 @@
 .section .rate button:hover { transform: scale(1.12); }
 .section .rate button:active { transform: scale(.92); }
 .section .closed { font-size: 13px; color: var(--muted); background: var(--surface-2); border-radius: var(--radius-ui); padding: 10px 12px; }
+.section .emptyText { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; text-align: center; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.section .bone, .section .boneTag { display: inline-block; vertical-align: middle; border-radius: var(--radius-ui); background: var(--surface-2); animation: lives-bone 1.6s ease-in-out infinite; }
+.section .boneTag { display: block; width: 100%; height: 37px; }
+.section .boneVod { border-color: transparent; background: var(--surface-2); animation: lives-bone 1.6s ease-in-out infinite; }
+@keyframes lives-bone { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .section .bone, .section .boneTag, .section .boneVod { animation: none; } }
 .section .toast { height: 20px; font-size: 13px; color: var(--muted); margin: 8px 0 0; }
 .section .vod { display: flex; margin-top: 14px; justify-content: center; align-items: center; height: 40px; border-radius: var(--radius-ui); border: 1px solid var(--border); color: var(--text); font-weight: 600; font-size: 14px; }
 .section .vodOff { color: var(--faint); cursor: default; }
