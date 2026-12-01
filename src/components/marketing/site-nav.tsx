@@ -4,7 +4,7 @@ import { AuthNavButton } from './auth-nav-button'
 import { Container } from '@/components/ui/container'
 
 export const SOCIAL_LINKS = [
-  { href: 'https://x.com/farmerrr', label: 'Twitter' },
+  { href: 'https://x.com/f_azendeiro', label: 'Twitter' },
   { href: 'https://discord.gg/ee9r5ddFys', label: 'Discord' },
 ] as const
 
