@@ -128,7 +128,13 @@ html.poweroff,html.poweroff body{background:#000}
 .app.recoff .rec::before{opacity:0}
 .t-tally .rec::before{background:var(--paper)}
 @keyframes blink{50%{opacity:0}}
-.scan::after{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px)}
+/* Fundos de cor (e o ecrã Sincronizar): estática de TV antiga (grão a mexer). */
+.gate{overflow:hidden}
+.scan::after,.t-paper::after,.t-chroma::after,.t-tally::after,.t-amber::after,.gate::after{content:"";position:absolute;inset:-50%;z-index:6;pointer-events:none;opacity:.22;mix-blend-mode:screen;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/240px 240px;animation:tvstatic .5s steps(1) infinite}
+/* Nos fundos claros o grão escurece e clareia (não só pontos brancos). */
+.t-paper::after,.t-chroma::after,.t-tally::after,.t-amber::after{opacity:.5;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3.2' intercept='-1.1'/%3E%3CfeFuncG type='linear' slope='3.2' intercept='-1.1'/%3E%3CfeFuncB type='linear' slope='3.2' intercept='-1.1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes tvstatic{0%{transform:translate(0,0)}20%{transform:translate(-7%,4%)}40%{transform:translate(5%,-6%)}60%{transform:translate(-3%,8%)}80%{transform:translate(8%,2%)}100%{transform:translate(0,0)}}
+@media (prefers-reduced-motion:reduce){.scan::after,.t-paper::after,.t-chroma::after,.t-tally::after,.t-amber::after,.gate::after{animation:none}}
 
 /* tipografia */
 .h{font-weight:700;font-size:var(--fs-h);line-height:1.1;letter-spacing:-.02em}
@@ -518,7 +524,6 @@ html.poweroff,html.poweroff body{background:#000}
 
 /* ecrã de entrada e botão de som */
 .gate{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;text-align:center;background:var(--ink);color:var(--paper);cursor:pointer}
-.gate::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px)}
 .gate.gone{display:none}
 .gate .gin{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,calc(var(--vh,1vh)*2),18px);padding:0 24px}
 .gate h1{font-weight:900;font-size:clamp(32px,min(10vw,calc(var(--vh,1vh)*7)),84px);letter-spacing:-.04em;line-height:1}
@@ -537,7 +542,6 @@ html.poweroff,html.poweroff body{background:#000}
 
 /* ecrã inicial: só o botão Sincronizar */
 .gate{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:var(--ink)}
-.gate::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px)}
 .gate.gone{display:none}
 .syncbtn{position:relative;z-index:2;font-family:var(--mono);font-weight:700;font-size:clamp(13px,min(3.8vw,calc(var(--vh,1vh)*2)),18px);letter-spacing:.14em;text-transform:uppercase;
   padding:1em 1.4em;border:0;background:transparent;color:var(--paper);cursor:pointer;opacity:.85;transition:opacity .2s}
@@ -556,7 +560,7 @@ html.poweroff,html.poweroff body{background:#000}
   64%{opacity:.9;transform:translate(-3px,0) scaleY(.4);clip-path:inset(45% 0 45% 0)}
   74%{opacity:.4;transform:scaleX(1.6) scaleY(.08)}
   86%,100%{opacity:0;transform:scaleX(2) scaleY(.02)}}
-.ts#t1 .t1scan{background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px)}
+.ts#t1 .t1scan{display:none}
 
 /* "Prontos?" limpo: letra normal numa placa escura, sem contornos nem sombras de cor */
 .ready{display:inline-block;font-weight:900;font-size:clamp(40px,min(14vw,calc(var(--vh,1vh)*9)),150px);letter-spacing:-.035em;line-height:1;color:var(--paper)}
@@ -690,8 +694,8 @@ html.poweroff,html.poweroff body{background:#000}
 .warp{position:absolute;inset:0;width:100%;height:100%;display:block}
 .recap span{display:inline-block}
 .slide.warpout .a{opacity:1;animation:none}
-.slide.warpout.scan::after{display:none}
-.slide.on.noanim.scan::after{display:none}
+.slide.warpout::after{display:none}
+.slide.on.noanim::after{display:none}
 
 /* rochas espaciais */
 .fxlayer{position:absolute;inset:0;z-index:36;pointer-events:none;display:none}
@@ -3634,7 +3638,7 @@ function lanes(){ // faixas de uma linha temporal de montagem a correr em sentid
 const fr=(t,fx,word,ch)=>`<div class="fr ${t}">${fx}${ch?`<span class="mono">${ch}</span>`:''}${word?`<span class="tw">${word}</span>`:''}</div>`;
 const tiles9=Array.from({length:9},(_,i)=>{ const a=PAL[i%4], b=['#1A1C23','#2A1A3A','#0E3B4A','#3A1A1A'][i%4]; return `<div class="thumb ${i===4?'mid':''}" style="--g1:${a};--g2:${b};--d:${(i*.07).toFixed(2)}s"></div>`; }).join('');
 tsc.innerHTML=`<canvas class="conf" id="tconf" style="z-index:44"></canvas><div class="ttouch" id="ttouch"></div>
-<div class="ts" id="t1" style="background:var(--ink)"><canvas class="t1c" id="t1c"></canvas><div class="t1scan"></div><div class="t1lab">A SINTONIZAR…</div></div>
+<div class="ts scan" id="t1" style="background:var(--ink)"><canvas class="t1c" id="t1c"></canvas><div class="t1scan"></div><div class="t1lab">A SINTONIZAR…</div></div>
 <div class="ts t-ink scan" id="t2">${hud()}<span class="tw">30 dias</span><span class="tw" style="--d:.4s;color:var(--chroma);font-size:clamp(30px,min(10vw,calc(var(--vh,1vh)*6.4)),130px);margin-top:.2em">de stream.</span></div>
 <div class="ts" id="t3">
   ${fr('t-tally','<div class="fx"><canvas class="conf"></canvas></div>','clips','CH 01')}${fr('t-ink scan','<div class="fx">'+eq(40,'calc(var(--vh,1vh)*40)')+'</div>','views','CH 02')}
