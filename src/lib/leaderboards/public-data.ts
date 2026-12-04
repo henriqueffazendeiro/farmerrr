@@ -48,7 +48,7 @@ export function withSandboxLives(lives: Live[], timezone: string): Live[] {
 /**
  * Demo (streamer-demo): se o mês atual ainda não tem clips reais, inventa-o só para mostrar.
  * Usa parte dos clips e os clippers reais da demo, com datas espalhadas desde o início do mês até agora e views novas
- * (50% a 150% das reais). Cerca de 2/3 ficam com a hashtag de uma live recente (#DD/MM) e publicados depois dela. Classificação, totais, estatísticas e perfis dos clippers saem todos destes vídeos.
+ * (com dias fortes e fracos e alguns clips virais, para não parecer artificial). Cerca de 2/3 ficam com a hashtag de uma live recente (#DD/MM) e publicados depois dela. Classificação, totais, estatísticas e perfis dos clippers saem todos destes vídeos.
  * Nada é guardado na base de dados; assim que houver clips reais no mês, passam a ser esses os mostrados.
  */
 const sandboxMonth = cache(async function sandboxMonth(periodKey: string) {
@@ -61,15 +61,32 @@ const sandboxMonth = cache(async function sandboxMonth(periodKey: string) {
   const liveDays = sandboxLiveDays(lb.timezone || 'Europe/Lisbon', now)
   // Cerca de 1/3 dos clips de sempre, para o mês ter um tamanho parecido com um mês real.
   const picked = history.filter(video => !video.excluded && seeded(`pick|${video.id}|${periodKey}`)() < 0.35)
+  // Dias com "peso" diferente (uns fortes, outros quase parados) e alguns clips virais, para as curvas não saírem retas.
+  const DAY = 86400000
+  const dayCount = Math.max(1, Math.ceil((now - from) / DAY))
+  const weights = Array.from({ length: dayCount }, (_, k) => 0.45 + seeded(`dia|${periodKey}|${k}`)() ** 2 * 2)
+  /** Um instante num dia sorteado pelos pesos, depois de `after` e nunca depois de agora. */
+  const pickTime = (random: () => number, after: number) => {
+    const first = Math.max(0, Math.floor((after - from) / DAY))
+    const total = weights.slice(first).reduce((sum, weight) => sum + weight, 0)
+    let target = random() * total, k = first
+    while (k < dayCount - 1 && target > weights[k]) target -= weights[k++]
+    const start = Math.max(after, from + k * DAY), end = Math.min(now, from + (k + 1) * DAY)
+    return start + random() * Math.max(0, end - start)
+  }
   const videos: board.VideoRow[] = (picked.length ? picked : history.slice(0, 20)).map(video => {
     const random = seeded(`${video.id}|${periodKey}`)
-    const views = Math.max(800, Math.round(video.latest_views * (0.5 + random())))
-    const ratio = views / Math.max(1, video.latest_views)
     const day = liveDays.length && random() < 0.65 ? liveDays[Math.floor(random() * liveDays.length)] : null
     const after = day ? Math.max(from, new Date(`${day}T21:00:00Z`).getTime()) : from
+    const published = pickTime(random, after)
+    // Views: a maioria entre 20% e 120% das reais, de vez em quando um clip que rebenta (até ~6×); dias fortes rendem mais.
+    const dayWeight = weights[Math.min(dayCount - 1, Math.max(0, Math.floor((published - from) / DAY)))]
+    const viral = random() < 0.08 ? 2.5 + random() * 3.5 : 0.2 + random()
+    const views = Math.max(800, Math.round(video.latest_views * viral * (0.6 + dayWeight / 3)))
+    const ratio = views / Math.max(1, video.latest_views)
     const [, month, date] = day?.split('-').map(Number) ?? []
     const caption = day ? `${(video.caption ?? 'Clip da live').replace(/\s*#\d{1,2}[/\-._]\d{1,2}(?!\d)/g, '')} #${date}/${month}` : video.caption
-    return { ...video, caption, published_at: new Date(after + random() * Math.max(0, now - after)).toISOString(), latest_views: views,
+    return { ...video, caption, published_at: new Date(published).toISOString(), latest_views: views,
       latest_likes: Math.round(video.latest_likes * ratio), latest_comments: Math.round(video.latest_comments * ratio),
       latest_shares: Math.round(video.latest_shares * ratio) }
   }).sort((a, b) => b.latest_views - a.latest_views)
