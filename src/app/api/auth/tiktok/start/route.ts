@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getProvider, tiktokConnectionAvailable } from '@/lib/providers/registry'
 import { STATE_COOKIE, createState } from '@/lib/auth/oauth-state'
-import { serverEnv } from '@/lib/config/env'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,17 +14,9 @@ export async function GET(request: NextRequest) {
 
   if (!slug) return NextResponse.redirect(`${origin}/`)
 
-  // O cookie de `state` (e depois a sessão) só existe no host onde o fluxo começa,
-  // por isso o fluxo tem de começar no mesmo host do redirect URI registado no TikTok.
-  const callbackOrigin = (() => {
-    const uri = serverEnv().TIKTOK_REDIRECT_URI
-    try { return uri ? new URL(uri).origin : null } catch { return null }
-  })()
-  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-  if (callbackOrigin && callbackOrigin !== origin && !isLocal) {
-    const url = new URL(request.url)
-    return NextResponse.redirect(`${callbackOrigin}${url.pathname}${url.search}`)
-  }
+  // O fluxo começa (e o cookie de `state` fica) no domínio onde o clipper está.
+  // Se o redirect URI do TikTok ainda for o domínio antigo, o middleware reencaminha
+  // o callback de lá para aqui com o mesmo ?code=&state=, e a troca usa o mesmo URI.
 
   const admin = createAdminClient()
   const { data: leaderboard } = await admin

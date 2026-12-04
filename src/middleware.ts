@@ -8,6 +8,9 @@ import { publicEnv, supabaseConfigured } from '@/lib/config/env'
  * pública do site continua a funcionar.
  */
 export async function middleware(request: NextRequest) {
+  const moved = redirectFromOldHost(request)
+  if (moved) return moved
+
   if (!supabaseConfigured) return NextResponse.next()
 
   let response = NextResponse.next({ request })
@@ -85,6 +88,28 @@ async function myLeaderboardPath(supabase: ReturnType<typeof createServerClient>
     .eq('creator_id', creator.id).order('created_at', { ascending: false }).order('id', { ascending: false })
     .limit(1).maybeSingle()
   return leaderboard?.slug ? `/${leaderboard.slug}` : null
+}
+
+/** Domínio antigo de produção: tudo o que lá chega segue para o domínio novo. */
+const OLD_HOST = 'farmerrr-woad.vercel.app'
+
+/**
+ * Leva quem chega ao domínio antigo para o novo, com o mesmo caminho e query
+ * (o callback do TikTok traz ?code=&state=, e o cookie de `state` está no novo).
+ * Só GET/HEAD: as outras /api (webhooks, crons) continuam a ser servidas aqui,
+ * porque quem as chama nem sempre segue redirects.
+ */
+function redirectFromOldHost(request: NextRequest) {
+  if (request.headers.get('host') !== OLD_HOST) return null
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null
+  const path = request.nextUrl.pathname
+  if (path.startsWith('/api/') && path !== '/api/auth/tiktok/callback' && path !== '/api/auth/tiktok/start') return null
+  let target: URL
+  try { target = new URL(publicEnv.NEXT_PUBLIC_APP_URL) } catch { return null }
+  if (target.host === OLD_HOST) return null
+  target.pathname = path
+  target.search = request.nextUrl.search
+  return NextResponse.redirect(target, 307)
 }
 
 /** Um redirect novo perderia os cookies de sessão renovados pelo getUser(). */
