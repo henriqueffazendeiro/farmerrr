@@ -13,11 +13,15 @@ import styles from './insights-drawer.module.css'
 type Entry = { at: number; promise: Promise<CompetitionInsights> }
 const entries = new Map<string, Entry>()
 
-/** Pede (ou reutiliza durante 60 s) as estatísticas. Chamado ao passar o rato pelos cartões, para abrir logo. */
+/** Mês a decorrer: os números mudam, por isso só se reutilizam 60 s. Meses fechados quase não mudam: 10 min. */
+const currentMonth = () => new Date().toISOString().slice(0, 7)
+
+/** Pede (ou reutiliza) as estatísticas. Chamado ao passar o rato pelos cartões, para abrir logo. */
 export function loadInsights(slug: string, periodKey: string) {
   const key = `${slug}|${periodKey}`
   const cached = entries.get(key)
-  if (cached && Date.now() - cached.at < 60_000) return cached.promise
+  const ttl = periodKey !== ALL_TIME && periodKey < currentMonth() ? 600_000 : 60_000
+  if (cached && Date.now() - cached.at < ttl) return cached.promise
   const promise = fetch(`/api/leaderboards/${encodeURIComponent(slug)}/insights?periodo=${encodeURIComponent(periodKey)}`)
     .then(response => { if (!response.ok) throw new Error('Sem estatísticas'); return response.json() as Promise<CompetitionInsights> })
     .catch(error => { entries.delete(key); throw error })
@@ -54,6 +58,15 @@ export function InsightsDrawer({ slug, periodKey, onClose }: { slug: string; per
   const older = index >= 0 ? months[index + 1] : undefined
   const newer = index > 0 ? months[index - 1] : period === ALL_TIME ? months[0] : undefined
   const choose = (key: string) => { setError(false); setPeriod(key) }
+
+  // Depois de cada mês aparecer, pede já os vizinhos (os dois anteriores e o seguinte), para as setas abrirem logo.
+  useEffect(() => {
+    if (!loaded || loaded.period !== period) return
+    const list = periods.filter(key => key !== ALL_TIME)
+    const at = list.indexOf(period)
+    if (at < 0) return
+    for (const key of [list[at + 1], list[at + 2], list[at - 1]]) if (key) loadInsights(slug, key).catch(() => {})
+  }, [loaded, period, periods, slug])
 
   const perDay = data?.unit === 'day'
   const points = data?.points ?? []

@@ -202,10 +202,23 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const router = useRouter()
   // O contador que chegou a zero (quando o servidor manda o do mês seguinte, deixa de contar como terminado).
   // clockTarget null: sem contador (competição de data fixa que já acabou).
-  const clockFor = clockTarget !== undefined ? clockTarget : lb.ends_at
+  // Só em desenvolvimento: ?simularFim põe o contador a acabar daqui a 5 s, para ver o quadrado de pagamento.
+  const [simulatedEnd] = useState(() => process.env.NODE_ENV === 'development' && typeof window !== 'undefined'
+    && new URLSearchParams(window.location.search).has('simularFim') ? new Date(Date.now() + 5000).toISOString() : null)
+  const clockFor = simulatedEnd ?? (clockTarget !== undefined ? clockTarget : lb.ends_at)
   const [endedClock, setEndedClock] = useState<string | null>(null)
   const endClock = useCallback(() => setEndedClock(clockFor), [clockFor])
-  const shownPrize = prizeDue ?? (endedClock != null && endedClock === clockFor ? prizeNext : null)
+  const simulatedPrize: DuePrize | null = simulatedEnd ? {
+    periodKey: serverPeriodKey, periodName: periodLabel(serverPeriodKey),
+    winners: rewards.filter(r => r.amount_cents).flatMap(r => {
+      const row = serverClippers[r.position - 1]
+      return row ? [{ position: r.position, amountCents: r.amount_cents!, name: row.displayName, username: row.username, avatarUrl: row.avatarUrl }] : []
+    }),
+    amountCents: 0,
+  } : null
+  if (simulatedPrize) simulatedPrize.amountCents = simulatedPrize.winners.reduce((sum, w) => sum + w.amountCents, 0)
+  const nextPrize = simulatedEnd ? prizeNext ?? simulatedPrize : prizeNext
+  const shownPrize = prizeDue ?? (endedClock != null && endedClock === clockFor ? nextPrize : null)
   const [settingsOpen, setSettingsOpen] = useState(openSettingsFirst)
   // O aviso fica nas definições; o endereço deixa de o ter (atualizar a página não volta a abri-las).
   useEffect(() => {
