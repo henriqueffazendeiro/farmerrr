@@ -19,9 +19,11 @@ function niceMax(value: number) {
  * Cartão com gráfico, ao estilo dos painéis do Stripe: título, número grande e uma linha (ou barras) limpa.
  * Ao passar o rato (ou o dedo), o número de cima passa a ser o do dia apontado.
  */
-export function InsightsChart({ title, data, kind, format, unit = '', value, change, invert = false, cap }: {
+export function InsightsChart({ title, data, kind, format, unit = '', value, change, invert = false, cap, ghost = [] }: {
   title: string
   data: Point[]
+  /** Só barras: dias que ainda não aconteceram, a cinzento depois dos reais (referência do mês anterior, sem hover). */
+  ghost?: Point[]
   kind: 'area' | 'bar'
   format: (value: number) => string
   /** Ex.: "views". */
@@ -49,13 +51,15 @@ export function InsightsChart({ title, data, kind, format, unit = '', value, cha
   }, [])
 
   const n = data.length
-  const max = niceMax(Math.min(cap ?? Infinity, Math.max(0, ...data.map(point => point.value))))
+  const extra = kind === 'bar' ? ghost : []
+  const slots = n + extra.length
+  const max = niceMax(Math.min(cap ?? Infinity, Math.max(0, ...data.map(point => point.value), ...extra.map(point => point.value))))
   // Valores à direita, como no Stripe: 0, metade e o topo, com traços finos a atravessar o gráfico.
   const ticks = [max, max / 2, 0]
   const right = Math.max(...ticks.map(tick => format(tick).length)) * 6.4 + 14
   const innerWidth = Math.max(0, width - PAD.left - right)
   const innerHeight = HEIGHT - PAD.top - PAD.bottom
-  const band = n > 0 ? innerWidth / n : 0
+  const band = slots > 0 ? innerWidth / slots : 0
   const x = (i: number) => kind === 'bar' ? PAD.left + band * (i + .5) : PAD.left + (n > 1 ? (innerWidth * i) / (n - 1) : innerWidth / 2)
   const y = (v: number) => PAD.top + innerHeight * (1 - Math.min(v, max) / max)
   const base = PAD.top + innerHeight
@@ -67,6 +71,8 @@ export function InsightsChart({ title, data, kind, format, unit = '', value, cha
     if (n === 0) return
     const left = event.clientX - event.currentTarget.getBoundingClientRect().left - PAD.left
     const index = kind === 'bar' ? Math.floor(left / band) : Math.round(n > 1 ? (left / innerWidth) * (n - 1) : 0)
+    // Por cima dos dias que ainda não aconteceram não aparece nada.
+    if (kind === 'bar' && index >= n) { setHover(null); return }
     setHover(Math.min(n - 1, Math.max(0, index)))
   }
 
@@ -92,12 +98,13 @@ export function InsightsChart({ title, data, kind, format, unit = '', value, cha
 
         {kind === 'area' ? <>
           <path d={line} fill="none" stroke="var(--color-accent)" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
-        </> : data.map((point, i) => {
+        </> : [...data, ...extra].map((point, i) => {
           if (point.value <= 0) return null
           const top = y(point.value)
           const radius = Math.min(2, barWidth / 2, base - top)
           const left = x(i) - barWidth / 2
-          return <path key={i} fill="var(--color-accent)" opacity={hover == null || hover === i ? 1 : .35}
+          const future = i >= n
+          return <path key={i} fill={future ? 'var(--color-fg-subtle)' : 'var(--color-accent)'} opacity={future ? .3 : hover == null || hover === i ? 1 : .35}
             d={`M${left} ${base} V${top + radius} Q${left} ${top} ${left + radius} ${top} H${left + barWidth - radius} Q${left + barWidth} ${top} ${left + barWidth} ${top + radius} V${base} Z`} />
         })}
 
@@ -107,6 +114,6 @@ export function InsightsChart({ title, data, kind, format, unit = '', value, cha
         </>}
       </svg>}
     </div>
-    {n > 0 && <div className={styles.chartAxis} style={{ paddingRight: right }} aria-hidden="true"><span>{data[0].label}</span><span>{data[n - 1].label}</span></div>}
+    {n > 0 && <div className={styles.chartAxis} style={{ paddingRight: right }} aria-hidden="true"><span>{data[0].label}</span><span>{(extra.length ? extra[extra.length - 1] : data[n - 1]).label}</span></div>}
   </figure>
 }

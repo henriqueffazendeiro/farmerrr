@@ -13,6 +13,8 @@ export type CompetitionInsights = {
   periods: string[]
   /** Valores por dia (ou mês, no histórico). Views, likes e clips do que foi publicado nesse dia. */
   points: InsightPoint[]
+  /** Mês a decorrer: os dias que ainda faltam, com os clips do mesmo dia do mês anterior (barras cinzentas de referência). */
+  upcoming: { label: string; clips: number }[]
   totals: { views: number; likes: number; clips: number }
   /** Soma dos prémios em dinheiro (para o custo por 1000 views). null: sem prémios, quantias ocultas ou histórico. */
   prize: { cents: number; currency: string } | null
@@ -129,8 +131,26 @@ export async function loadCompetitionInsights(slug: string, periodKey: string): 
     ? { cents: cash.reduce((total, reward) => total + (reward.amount_cents ?? 0), 0), currency: cash[0].currency ?? 'EUR' } : null
   const previousViews = previousKey ? sum(sameStretch, 'latest_views') : null
 
+  // Dias do mês que ainda não aconteceram, com a altura do mesmo dia no mês anterior (0 se esse mês não tinha esse dia).
+  const upcoming: CompetitionInsights['upcoming'] = []
+  // (o "to" do mês a decorrer é agora, por isso conta-se pelo calendário; competições já terminadas não têm dias por vir).
+  if (unit === 'day' && periodKey === currentPeriodKey(lb) && (!lb.ends_at || new Date(lb.ends_at).getTime() > Date.now())) {
+    const previousByDay = new Map<number, number>()
+    for (const video of previousVideos) {
+      if (video.excluded) continue
+      const day = Number(dayKey(new Date(video.published_at), tz).slice(8))
+      previousByDay.set(day, (previousByDay.get(day) ?? 0) + 1)
+    }
+    const today = dayKey(end, tz)
+    const [year, month] = periodKey.split('-').map(Number)
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    for (let day = Number(today.slice(8)) + 1; day <= lastDay; day++) {
+      upcoming.push({ label: labelOf(`${periodKey}-${String(day).padStart(2, '0')}`), clips: previousByDay.get(day) ?? 0 })
+    }
+  }
+
   return {
-    unit, periods, points, changes, prize, previousViews,
+    unit, periods, points, upcoming, changes, prize, previousViews,
     totals: { views: viewsTotal, likes: sum(counted, 'latest_likes'), clips: counted.length },
   }
 }

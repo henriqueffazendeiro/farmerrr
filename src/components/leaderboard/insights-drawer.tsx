@@ -88,7 +88,7 @@ export function InsightsDrawer({ slug, periodKey, onClose }: { slug: string; per
           value={cpm} change={cpmChange} invert />}
         <InsightsChart title="Views" kind="area" data={series('views')} format={compactNumber} value={data.totals.views} change={data.changes.views} />
         <InsightsChart title={perDay ? 'Clips por dia' : 'Clips por mês'} kind="bar" data={points.map(point => ({ label: point.label, value: point.clips }))} format={compactNumber}
-          unit="clips" value={data.totals.clips} change={data.changes.clips} />
+          ghost={(data.upcoming ?? []).map(day => ({ label: day.label, value: day.clips }))} unit="clips" value={data.totals.clips} change={data.changes.clips} />
         <InsightsChart title="Likes" kind="area" data={series('likes')} format={compactNumber} value={data.totals.likes} change={data.changes.likes} />
       </div>}
   </SettingsDrawer>
