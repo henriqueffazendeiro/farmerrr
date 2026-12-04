@@ -8,6 +8,7 @@ import { DEMO_ID, DEMO_SLUG, SANDBOX_SLUG, demoLeaderboard, demoCreator, demoCli
 import { ALL_TIME, currentPeriodKey, periodBounds } from '@/lib/period'
 import type { Leaderboard } from '@/lib/db/types'
 import type { Live } from '@/components/lives/scale'
+import { ratingOpen } from '@/lib/lives/ratings'
 
 export const isDemoLeaderboard = (id: string) => !supabaseConfigured && id === DEMO_ID
 
@@ -39,7 +40,9 @@ export function withSandboxLives(lives: Live[], timezone: string): Live[] {
   const invented = sandboxLiveDays(timezone).filter(day => !taken.has(day)).map((date): Live => {
     const random = seeded(`live-info|${date}`)
     return { date, title: sandboxTitles[Math.floor(random() * sandboxTitles.length)], platform: 'twitch',
-      thumbnail: `/demo/lives/live-${1 + Math.floor(random() * 19)}.jpg`, vod: null, open: false,
+      thumbnail: `/demo/lives/live-${1 + Math.floor(random() * 19)}.jpg`, vod: null,
+      // Mesmo prazo de votação das lives reais; o voto fica só no browser (não há live na base de dados).
+      open: ratingOpen(`${date}T21:00:00Z`, timezone),
       average: Math.round((6.4 + random() * 3.3) * 10) / 10, count: 40 + Math.floor(random() * 360), clips: [] }
   })
   return [...lives, ...invented].sort((a, b) => a.date.localeCompare(b.date))

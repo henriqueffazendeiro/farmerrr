@@ -135,7 +135,8 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
   // O mês atual entra sempre, mesmo sem lives ainda (ex.: dia 1): senão, depois de recuar não se conseguia voltar a ele.
   const months = [...new Set([...lives.map(live => live.date.slice(0, 7)), today.slice(0, 7)])].sort()
   const monthLives = lives.filter(live => live.date.startsWith(month))
-    .map(live => demo ? withVote(live, votes[live.date]) : live.id && ratings[live.id] ? { ...live, ...ratings[live.id] } : live)
+    // Demo e lives inventadas da página de demonstração (sem id): o voto fica só neste browser.
+    .map(live => demo || !live.id ? withVote(live, votes[live.date]) : live.id && ratings[live.id] ? { ...live, ...ratings[live.id] } : live)
   const live = monthLives.find(item => (item.id ?? item.date) === selected) ?? monthLives[monthLives.length - 1]
   const [year, monthNumber] = month.split('-').map(Number)
   const days = new Date(year, monthNumber, 0).getDate()
@@ -167,7 +168,7 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
   }
 
   async function vote(item: Live, score?: number) {
-    if (demo) { setVotes(current => ({ ...current, [item.date]: score })); return }
+    if (demo || !item.id) { setVotes(current => ({ ...current, [item.date]: score })); return }
     if (!item.id || !score) return
     const id = item.id
     const previous = { average: item.average, count: item.count, myVote: item.myVote }
@@ -197,7 +198,7 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
           {live.vod ? <a href={live.vod} target="_blank" rel="noopener noreferrer" aria-label={vodLabel(live)} title={vodLabel(live)} className="block"><Thumbnail live={live} /></a> : <Thumbnail live={live} />}
           {live.open
             ? <div className={styles.voting}>
-                <StarRating key={live.id ?? live.date} value={demo ? votes[live.date] : live.myVote} onVote={value => vote(live, value)} />
+                <StarRating key={live.id ?? live.date} value={demo || !live.id ? votes[live.date] : live.myVote} onVote={value => vote(live, value)} />
                 {voteError && voteError.id === live.id && <p className={styles.voteError} role="alert">{voteError.message}</p>}
               </div>
             : <div className={styles.score}><Star /><strong>{live.count ? formatScore(scoreOf(live)) : '—'}</strong><span>{live.count ? `(${formatCount(live.count)})` : 'Sem avaliações'}</span></div>}
