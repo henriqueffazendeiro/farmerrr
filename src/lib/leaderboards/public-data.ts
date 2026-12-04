@@ -7,6 +7,7 @@ import { supabaseConfigured } from '@/lib/config/env'
 import { DEMO_ID, DEMO_SLUG, SANDBOX_SLUG, demoLeaderboard, demoCreator, demoClippers, demoRewards, demoVideos } from './demo'
 import { ALL_TIME, currentPeriodKey, periodBounds } from '@/lib/period'
 import type { Leaderboard } from '@/lib/db/types'
+import type { Live } from '@/components/lives/scale'
 
 export const isDemoLeaderboard = (id: string) => !supabaseConfigured && id === DEMO_ID
 
@@ -17,10 +18,37 @@ function seeded(text: string) {
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
 }
 
+const dayKey = (time: number, timezone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(time))
+
+/**
+ * Demo (streamer-demo): dias com live inventada nos últimos 10 dias (sem hoje, ontem sempre), sempre os mesmos para o mesmo dia.
+ * Andam com o calendário, por isso a demo tem sempre lives recentes. Nada vai para a base de dados.
+ */
+function sandboxLiveDays(timezone: string, now = Date.now()) {
+  return Array.from({ length: 10 }, (_, i) => dayKey(now - (10 - i) * 86400000, timezone))
+    .filter((day, i) => i === 9 || seeded(`live|${day}`)() < 0.7) // ontem tem sempre live
+}
+
+const sandboxTitles = ['Noite de ranked', 'Reagir aos vossos clips', 'Torneio com a malta', 'Speedrun até às 4 da manhã', 'Q&A sem filtros',
+  'Primeira vez neste jogo', 'Desafios do chat', 'Rage quit histórico', 'Just chatting com convidado', 'Terror às escuras',
+  'Duo com amigos', 'Domingo calmo', 'A live mais caótica do mês', 'Tentar ganhar 10 seguidas']
+
+/** Demo (streamer-demo): junta às lives guardadas as inventadas dos últimos dias (ver sandboxLiveDays), sem repetir dias. */
+export function withSandboxLives(lives: Live[], timezone: string): Live[] {
+  const taken = new Set(lives.map(live => live.date))
+  const invented = sandboxLiveDays(timezone).filter(day => !taken.has(day)).map((date): Live => {
+    const random = seeded(`live-info|${date}`)
+    return { date, title: sandboxTitles[Math.floor(random() * sandboxTitles.length)], platform: 'twitch',
+      thumbnail: `/demo/lives/live-${1 + Math.floor(random() * 19)}.jpg`, vod: null, open: false,
+      average: Math.round((6.4 + random() * 3.3) * 10) / 10, count: 40 + Math.floor(random() * 360), clips: [] }
+  })
+  return [...lives, ...invented].sort((a, b) => a.date.localeCompare(b.date))
+}
+
 /**
  * Demo (streamer-demo): se o mês atual ainda não tem clips reais, inventa-o só para mostrar.
  * Usa parte dos clips e os clippers reais da demo, com datas espalhadas desde o início do mês até agora e views novas
- * (50% a 150% das reais). Classificação, totais, estatísticas e perfis dos clippers saem todos destes vídeos.
+ * (50% a 150% das reais). Cerca de 2/3 ficam com a hashtag de uma live recente (#DD/MM) e publicados depois dela. Classificação, totais, estatísticas e perfis dos clippers saem todos destes vídeos.
  * Nada é guardado na base de dados; assim que houver clips reais no mês, passam a ser esses os mostrados.
  */
 const sandboxMonth = cache(async function sandboxMonth(periodKey: string) {
@@ -30,13 +58,18 @@ const sandboxMonth = cache(async function sandboxMonth(periodKey: string) {
   const [history, people] = await Promise.all([board.getVideos(lb, { periodKey: ALL_TIME, limit: 1000 }), board.getClippers(lb.id, ALL_TIME)])
   if (!history.length) return null
   const from = periodBounds(lb, periodKey).from.getTime(), now = Date.now()
+  const liveDays = sandboxLiveDays(lb.timezone || 'Europe/Lisbon', now)
   // Cerca de 1/3 dos clips de sempre, para o mês ter um tamanho parecido com um mês real.
   const picked = history.filter(video => !video.excluded && seeded(`pick|${video.id}|${periodKey}`)() < 0.35)
   const videos: board.VideoRow[] = (picked.length ? picked : history.slice(0, 20)).map(video => {
     const random = seeded(`${video.id}|${periodKey}`)
     const views = Math.max(800, Math.round(video.latest_views * (0.5 + random())))
     const ratio = views / Math.max(1, video.latest_views)
-    return { ...video, published_at: new Date(from + random() * Math.max(0, now - from)).toISOString(), latest_views: views,
+    const day = liveDays.length && random() < 0.65 ? liveDays[Math.floor(random() * liveDays.length)] : null
+    const after = day ? Math.max(from, new Date(`${day}T21:00:00Z`).getTime()) : from
+    const [, month, date] = day?.split('-').map(Number) ?? []
+    const caption = day ? `${(video.caption ?? 'Clip da live').replace(/\s*#\d{1,2}[/\-._]\d{1,2}(?!\d)/g, '')} #${date}/${month}` : video.caption
+    return { ...video, caption, published_at: new Date(after + random() * Math.max(0, now - after)).toISOString(), latest_views: views,
       latest_likes: Math.round(video.latest_likes * ratio), latest_comments: Math.round(video.latest_comments * ratio),
       latest_shares: Math.round(video.latest_shares * ratio) }
   }).sort((a, b) => b.latest_views - a.latest_views)

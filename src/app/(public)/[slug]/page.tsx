@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { StreamerLeaderboard } from '@/components/leaderboard/streamer-leaderboard'
-import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard } from '@/lib/leaderboards/public-data'
+import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard, withSandboxLives } from '@/lib/leaderboards/public-data'
 import { SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { liveDateFromCaption, type LiveClip } from '@/components/lives/live-clips'
 import { withPerformance } from '@/components/lives/scale'
@@ -75,17 +75,22 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const videosPromise = demo ? Promise.resolve({ wall: [], all: [] }) : Promise.all(periods.map(period =>
     getVideos(leaderboard, { periodKey: period, limit: period === ALL_TIME ? 1000 : 60, orderBy: 'views' })))
     .then(lists => {
-      const all = [...new Map(lists.flat().map(video => [video.id, video])).values()]
+      // Fica a versão do primeiro período (o mês): na demo, o mês inventado traz datas e hashtags próprias.
+      const unique = new Map<string, typeof lists[number][number]>()
+      for (const video of lists.flat()) if (!unique.has(video.id)) unique.set(video.id, video)
+      const all = [...unique.values()]
       const wall = new Set(lists.flatMap(list => list.slice(0, 60)).map(video => video.id))
       return { wall: all.filter(video => wall.has(video.id)), all }
     })
   const accessPromise = demo || sandbox ? Promise.resolve(true) : creatorHasAccess(leaderboard.creator_id)
-  const [creator, datasets, rewards, baseLives, settingsContent, videos, access, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
+  const [creator, datasets, rewards, storedLives, settingsContent, videos, access, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
     creatorPromise, datasetsPromise, getRewards(leaderboard),
     demo ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone),
     settingsPromise, videosPromise, accessPromise, prizePromise, clipperPromise,
     demo ? Promise.resolve(null) : getCreatorPlatform(leaderboard.creator_id),
   ])
+  // Demo: lives inventadas nos últimos dias, para a página nunca parecer parada.
+  const baseLives = sandbox ? withSandboxLives(storedLives, leaderboard.timezone || 'Europe/Lisbon') : storedLives
   const isOwner = sandbox || settingsContent !== undefined
   // Sem subscrição ativa: os visitantes veem "em pausa"; o dono vê a página com um aviso.
   if (!access && !isOwner) return <PausedPage name={leaderboard.name} />
