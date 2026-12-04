@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import { SiteAnalytics } from '@/components/site-analytics'
 
 export const metadata: Metadata = {
   verification: {
@@ -27,7 +28,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children, panel }: { children: React.ReactNode; panel: React.ReactNode }) {
   return (
     <html lang="pt-PT">
-      <body className="min-h-dvh antialiased">{children}{panel}</body>
+      <body className="min-h-dvh antialiased">{children}{panel}<SiteAnalytics /></body>
     </html>
   )
 }

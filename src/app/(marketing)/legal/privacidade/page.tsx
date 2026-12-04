@@ -40,6 +40,11 @@ const sections: LegalSection[] = [
       ]} />
       <h4>Visitantes</h4>
       <p>Endereço IP, tipo de navegador e registos de pedidos, tratados pelo fornecedor de alojamento.</p>
+      <p>
+        Estatísticas de utilização: páginas visitadas, origem da visita, país, tipo de dispositivo e, por página, os
+        cliques, o deslocamento e os movimentos do rato. O texto escrito em campos de formulário é ocultado antes de
+        ser enviado. Estes dados não são associados à conta nem usados para publicidade.
+      </p>
     </>,
   },
   {
@@ -52,6 +57,7 @@ const sections: LegalSection[] = [
       ['Apresentação das lives do Streamer', 'Execução de contrato — al. b)'],
       ['Faturação e obrigações fiscais', 'Obrigação legal — al. c)'],
       ['Segurança e prevenção de fraude', 'Interesse legítimo — al. f)'],
+      ['Estatísticas de utilização e melhoria do Serviço', 'Interesse legítimo — al. f)'],
       ['Apoio e comunicações sobre o Serviço', 'Execução de contrato e interesse legítimo — als. b) e f)'],
     ]} />,
   },
@@ -91,7 +97,8 @@ const sections: LegalSection[] = [
       <p>Os dados não são vendidos. São partilhados apenas com os seguintes fornecedores:</p>
       <LegalTable head={['Fornecedor', 'Função']} rows={[
         ['Supabase', 'Base de dados, autenticação e armazenamento'],
-        ['Vercel', 'Alojamento'],
+        ['Vercel', 'Alojamento e estatísticas de visitas (sem cookies)'],
+        ['Microsoft (Clarity)', 'Mapas de cliques e gravações anónimas da navegação (sem cookies)'],
         ['Google', 'Login com Google e API do YouTube'],
         ['TikTok, Twitch, Kick', 'Dados das contas e canais ligados'],
         ['Prestador de pagamentos', 'Processamento de subscrições'],
@@ -133,7 +140,10 @@ const sections: LegalSection[] = [
     id: 'cookies',
     title: 'Cookies',
     content: <>
-      <p>São usados apenas cookies estritamente necessários. Não são usados cookies de análise nem de publicidade.</p>
+      <p>
+        São usados apenas cookies estritamente necessários. Não são usados cookies de análise nem de publicidade: as
+        estatísticas de utilização (Vercel Analytics e Microsoft Clarity) funcionam sem cookies.
+      </p>
       <LegalTable head={['Nome', 'Finalidade', 'Duração']} rows={[
         [<code key="sb">sb-*</code>, 'Sessão do Streamer', 'Até terminar sessão'],
         [<code key="clipper">farmerrr_clipper</code>, 'Sessão do Clipper', '7 dias'],
