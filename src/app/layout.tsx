@@ -20,12 +20,12 @@ export const metadata: Metadata = {
     type: 'website',
     siteName: 'farmerrr',
     locale: 'pt_PT',
-    images: [{ url: '/og-image.png?v=3', width: 1200, height: 630, alt: 'farmerrr — Repercute. Recebe. Reage.' }],
+    images: [{ url: '/og-image.png?v=4', width: 1200, height: 630, alt: 'farmerrr — Repercute. Recebe. Reage.' }],
   },
   twitter: {
     card: 'summary_large_image',
     description: SITE_DESCRIPTION,
-    images: ['/og-image.png?v=3'],
+    images: ['/og-image.png?v=4'],
   },
 }
 
