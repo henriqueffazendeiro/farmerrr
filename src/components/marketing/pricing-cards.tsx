@@ -9,7 +9,7 @@ const MONTHLY_FEATURES = [
     iconClassName: 'text-violet-400',
   },
   {
-    label: 'Pagamentos automáticos',
+    label: 'Prémios automáticos',
     icon: CreditCard,
     iconClassName: 'text-sky-600',
   },

@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const lb = await getLeaderboardBySlug(slug)
   if (!lb) return { title: 'Competição não encontrada' }
-  return { title: { absolute: lb.name }, description: lb.description,
+  return { title: { absolute: lb.name },
     ...(isDemoLeaderboard(lb.id) ? { robots: { index: false, follow: false } } : {}) }
 }
 

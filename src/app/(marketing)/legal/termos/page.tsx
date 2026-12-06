@@ -5,7 +5,6 @@ import { LEGAL } from '@/lib/legal'
 
 export const metadata: Metadata = {
   title: 'Termos de Serviço',
-  description: 'Condições de utilização do farmerrr.',
   alternates: { canonical: '/legal/termos' },
 }
 

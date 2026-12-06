@@ -5,7 +5,6 @@ import { LEGAL } from '@/lib/legal'
 
 export const metadata: Metadata = {
   title: 'Política de Privacidade',
-  description: 'Tratamento de dados pessoais no farmerrr.',
   alternates: { canonical: '/legal/privacidade' },
 }
 
