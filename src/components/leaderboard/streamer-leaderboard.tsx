@@ -27,6 +27,7 @@ import type { JoinFormProps } from './join-form'
 import { loadClipperDetails } from './clipper-details-cache'
 import { InsightsDrawer, loadInsights } from './insights-drawer'
 import { DemoSandbox, type DemoEdits } from './demo-sandbox'
+import { HowItWorksMedia } from './how-it-works-media'
 
 type Dataset = { clippers: ClipperRow[]; totals: Props['totals'] }
 
@@ -228,6 +229,8 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }, [openSettingsFirst])
   const [rulesOpen, setRulesOpen] = useState(false)
+  // Demonstração: a imagem/vídeo do "Como funciona" fica só neste ecrã (sobrevive a fechar e abrir a janela).
+  const [demoHowMedia, setDemoHowMedia] = useState<{ url: string; kind: 'image' | 'video' } | null | undefined>(undefined)
   const [insightsOpen, setInsightsOpen] = useState(false)
   const [selectedClipper, setSelectedClipper] = useState<ClipperRow | null>(null)
   const [banTarget, setBanTarget] = useState<ClipperRow | null>(null)
@@ -440,6 +443,9 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         <li><strong>6. Recebe o prémio</strong>
           <p>No fim do mês, os primeiros lugares recebem o prémio definido pelo streamer.</p></li>
       </ol>
+      <HowItWorksMedia leaderboardId={lb.id}
+        initial={sandbox && demoHowMedia !== undefined ? demoHowMedia : lb.how_media_url ? { url: lb.how_media_url, kind: lb.how_media_type === 'video' ? 'video' : 'image' } : null}
+        editable={isOwner && (sandbox || (!demo && 'how_media_url' in lb))} sandbox={sandbox} onChange={sandbox ? setDemoHowMedia : undefined} />
       <p className={styles.rulesWarning}>Views compradas, clips copiados de outras pessoas ou vídeos que não são sobre {name} levam à desqualificação.</p>
     </SettingsDrawer>}
     {insightsOpen && isOwner && <InsightsDrawer key={insightsPeriod} slug={lb.slug} periodKey={insightsPeriod} onClose={() => setInsightsOpen(false)} />}

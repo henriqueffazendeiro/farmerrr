@@ -62,6 +62,9 @@ export type Leaderboard = {
   required_keyword: string | null
   is_public: boolean
   blur_rewards?: boolean
+  /** Imagem ou vídeo no topo do "Como funciona" (migração 0026). */
+  how_media_url?: string | null
+  how_media_type?: 'image' | 'video' | null
   created_at: string
   updated_at: string
 }
