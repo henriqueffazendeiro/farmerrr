@@ -7,7 +7,8 @@ type Size = 'sm' | 'md' | 'lg'
 
 const base =
   'inline-flex cursor-pointer items-center justify-center gap-2 font-medium whitespace-nowrap ' +
-  'transition-[background-color,border-color,color,opacity] duration-150 ' +
+  // Ao carregar encolhe ligeiramente (como os botões do hero).
+  'transition-[background-color,border-color,color,opacity,scale] duration-150 active:scale-[0.97] active:duration-75 ' +
   'disabled:pointer-events-none disabled:opacity-50 ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
