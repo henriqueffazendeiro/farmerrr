@@ -25,7 +25,7 @@ export const revalidate = 60
 
 type Props = {
   params: Promise<{ slug: string }>
-  searchParams: Promise<{ periodo?: string; ordem?: string; criada?: string; entrou?: string; premios?: string; valor?: string }>
+  searchParams: Promise<{ periodo?: string; ordem?: string; criada?: string; entrou?: string; premios?: string; valor?: string; embed?: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PublicLeaderboardPage({ params, searchParams }: Props) {
   const { slug } = await params
-  const { periodo, ordem, criada, entrou, premios, valor } = await searchParams
+  const { periodo, ordem, criada, entrou, premios, valor, embed } = await searchParams
   const leaderboard = await getLeaderboardBySlug(slug)
   if (!leaderboard) notFound()
   const periods = availablePeriods(leaderboard)
@@ -127,6 +127,8 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const availableCents = available.reduce((sum, prize) => sum + prize.amount_cents, 0)
   // Clipper banido: só vê o pop-up "Banido" (não se fecha), sem a Conta nem os outros pop-ups.
   const banned = clipperData?.banned ?? null
+  // Sessão iniciada (streamer/conta do site, ou clipper desta competição). Sem sessão, o cabeçalho não mostra os ícones.
+  const signedIn = sandbox || clipperData != null || (await userPromise) != null
   // Painel "Pagos" do streamer (ícone de dinheiro): os meses de prémios já pagos ou entregues.
   const paidMonths = isOwner && !sandbox ? await paidPrizeMonths(leaderboard.id)
     .catch(error => { console.error('[paid prizes]', error instanceof Error ? error.message : error); return [] }) : []
@@ -139,6 +141,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member}
     isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={currentPeriodEnd(leaderboard)}
     clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} showPrizes={false} /> : undefined}
+    embedded={embed === '1'} signedIn={signedIn}
     paidContent={isOwner ? <StreamerPaidView months={paidMonths} /> : undefined}
     earningsContent={clipperEarnings} earningsOpen={clipperEarnings != null && clipperNotice != null}
     settingsOpen={isOwner && ownerNotice != null}

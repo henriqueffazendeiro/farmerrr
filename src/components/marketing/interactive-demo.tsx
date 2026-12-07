@@ -18,6 +18,8 @@ export function InteractiveDemo() {
   const href = '/streamer-demo'
   const [showRecap, setShowRecap] = useState(false)
   const activeHref = showRecap ? '/recap.html' : href
+  // Endereço real da janela: a página do streamer sabe que está no exemplo e não mostra a barra de baixo.
+  const frameSrc = showRecap ? activeHref : `${activeHref}${activeHref.includes('?') ? '&' : '?'}embed=1`
   const frame = useRef<HTMLDivElement>(null)
   const preview = useRef<HTMLIFrameElement>(null)
   const [expanded, setExpanded] = useState(false)
@@ -129,7 +131,7 @@ export function InteractiveDemo() {
             key={activeHref}
             ref={preview}
             onLoad={markFrame}
-            src={activeHref}
+            src={frameSrc}
             title={showRecap ? 'Recap de setembro' : 'Demo da competição de clippers do Streamer Demo'}
             loading="lazy"
             className={`block w-full border-0 bg-canvas ${expanded ? 'h-full' : 'h-[430px] sm:h-[850px]'}`}
@@ -152,7 +154,7 @@ export function InteractiveDemo() {
                 <LockKeyhole size={11} className="shrink-0 text-[#aeaeb2]" />
                 <span className="truncate">farmerrr.pt{activeHref}</span>
               </button>
-              <button type="button" onClick={() => { if (preview.current) preview.current.src = activeHref }} aria-label="Recarregar exemplo" className="grid h-10 w-7 shrink-0 place-items-center">
+              <button type="button" onClick={() => { if (preview.current) preview.current.src = frameSrc }} aria-label="Recarregar exemplo" className="grid h-10 w-7 shrink-0 place-items-center">
                 <RotateCw size={16} strokeWidth={1.8} />
               </button>
             </div>

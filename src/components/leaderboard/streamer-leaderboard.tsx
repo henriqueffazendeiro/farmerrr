@@ -67,6 +67,10 @@ type Props = {
   settingsOpen?: boolean
   /** Página de demonstração aberta a todos: cada visitante é o "streamer", mas as alterações ficam só no ecrã. */
   sandbox?: boolean
+  /** Sessão iniciada: só assim aparecem os ícones do cabeçalho e a barra de baixo do telemóvel. */
+  signedIn?: boolean
+  /** Dentro da janela de exemplo da página inicial (?embed=1): sem a barra de baixo do telemóvel. */
+  embedded?: boolean
   /** Painel "Pagos" do streamer (prémios já pagos ou entregues). */
   paidContent?: ReactNode
   /** Painel "Ganhos" do clipper. */
@@ -202,7 +206,10 @@ function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => voi
   </div>
 }
 
-export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, paidContent, earningsContent, earningsOpen: openEarningsFirst = false }: Props) {
+export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, paidContent, earningsContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false }: Props) {
+  // ?embed=1 só vem na primeira visita; ao trocar de separador sai do endereço, por isso confirma-se também se está dentro de uma janela (iframe).
+  const [embedded, setEmbedded] = useState(embeddedFromUrl)
+  useLayoutEffect(() => { if (window.self !== window.top) setEmbedded(true) }, [])
   // Demonstração: o que o visitante mudou (nome, foto, prémios) e quem baniu. Só vive nesta página, até sair ou atualizar.
   const [demoEdits, setDemoEdits] = useState<DemoEdits>({})
   const [demoBanned, setDemoBanned] = useState<Set<string>>(() => new Set())
@@ -237,7 +244,6 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     url.searchParams.delete('premios')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }, [openSettingsFirst])
-  const [rulesOpen, setRulesOpen] = useState(false)
   const [moneyOpen, setMoneyOpen] = useState(openEarningsFirst)
   // O aviso dos ganhos fica no painel; o endereço deixa de o ter.
   useEffect(() => {
@@ -258,6 +264,15 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   // Ordenação e período são lidos do URL no cliente. Como todos os períodos vêm
   // carregados do servidor, trocar de separador é instantâneo (sem pedidos à rede).
   const searchParams = useSearchParams()
+  // Regras são uma página (o corpo muda, o cabeçalho fica): ?pagina=regras, sem sair da página nem voltar ao servidor.
+  const view: 'home' | 'rules' = searchParams.get('pagina') === 'regras' ? 'rules' : 'home'
+  const showView = (next: 'home' | 'rules') => {
+    const url = new URL(window.location.href)
+    if (next === 'rules') url.searchParams.set('pagina', 'regras')
+    else url.searchParams.delete('pagina')
+    if (url.href !== window.location.href) window.history.pushState(null, '', url.pathname + url.search)
+    window.scrollTo({ top: 0, behavior: next === view ? 'smooth' : 'instant' })
+  }
   const sort: 'views' | 'media' = searchParams.get('ordem') === 'media' ? 'media' : 'views'
   const urlPeriod = searchParams.get('periodo')
   const wantedPeriod = sort === 'media' ? currentPeriod : urlPeriod && periods.includes(urlPeriod) ? urlPeriod : currentPeriod
@@ -327,16 +342,16 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
 
   const moneyContent = isOwner ? paidContent : isClipper ? earningsContent : undefined
   // Da esquerda para a direita: Pagos/Ganhos, Regras, Definições/Conta e a casa (a primeira, encostada à direita).
-  const headerTabs: { key: string; label: string; icon: LucideIcon; onClick: () => void }[] = [
-    ...(moneyContent != null ? [{ key: 'money', label: isOwner ? 'Pagos' : 'Ganhos', icon: Wallet, onClick: () => setMoneyOpen(true) }] : []),
-    { key: 'rules', label: 'Regras', icon: BookOpen, onClick: () => setRulesOpen(true) },
-    ...(isOwner || isClipper ? [{ key: 'settings', label: isOwner ? 'Definições' : 'Conta', icon: isOwner ? Settings : UserRound, onClick: () => setSettingsOpen(true) }] : []),
-    { key: 'home', label: 'Início', icon: House, onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+  const headerTabs: { key: string; label: string; icon: LucideIcon; onClick: () => void; panel?: boolean }[] = [
+    ...(moneyContent != null ? [{ key: 'money', label: isOwner ? 'Pagos' : 'Ganhos', icon: Wallet, onClick: () => setMoneyOpen(true), panel: true }] : []),
+    { key: 'rules', label: 'Regras', icon: BookOpen, onClick: () => showView('rules') },
+    ...(isOwner || isClipper ? [{ key: 'settings', label: isOwner ? 'Definições' : 'Conta', icon: isOwner ? Settings : UserRound, onClick: () => setSettingsOpen(true), panel: true }] : []),
+    { key: 'home', label: 'Início', icon: House, onClick: () => showView('home') },
   ]
   const bottomTabs = headerTabs.map(tab => ({ ...tab, short: tab.label }))
-  const activeHeaderTab = settingsOpen && (isOwner || isClipper) ? 'settings' : moneyOpen && moneyContent != null ? 'money' : rulesOpen ? 'rules' : 'home'
+  const activeHeaderTab = settingsOpen && (isOwner || isClipper) ? 'settings' : moneyOpen && moneyContent != null ? 'money' : view
 
-  return <div className={styles.page} data-product-page>
+  return <div className={styles.page} data-product-page data-embedded={embedded || !signedIn || undefined}>
     {!demo && <AutoRefresh seconds={60} />}
 
     <header className={styles.header}>
@@ -359,155 +374,153 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           {canJoin && <a className={styles.primaryButton} href={joinHref}>Participar</a>}
           {/* Ícones como separadores: Início, Regras, Pagos/Ganhos e Definições/Conta. O selecionado tem um fundo
               que desliza para o ícone do painel aberto; sem painel aberto, fica na casa. */}
-          <nav className={styles.iconTabs} aria-label="Páginas" style={{ '--tab': Math.max(0, headerTabs.findIndex(tab => tab.key === activeHeaderTab)) } as CSSProperties}>
+          {signedIn && <nav className={styles.iconTabs} aria-label="Páginas" style={{ '--tab': Math.max(0, headerTabs.findIndex(tab => tab.key === activeHeaderTab)) } as CSSProperties}>
             <span className={styles.iconIndicator} aria-hidden="true" />
             {headerTabs.map(tab => {
               const current = tab.key === activeHeaderTab
               const icon = <tab.icon size={18} strokeWidth={1.5} aria-hidden="true" />
-              return tab.key === 'home'
-                ? <Link key={tab.key} href={`/${lb.slug}`} scroll onClick={tab.onClick} aria-label={tab.label} title={tab.label} aria-current={current ? 'page' : undefined} data-tab={tab.key} className={styles.iconTab}>{icon}</Link>
-                : <button key={tab.key} type="button" onClick={tab.onClick} aria-haspopup="dialog" aria-label={tab.label} title={tab.label} aria-current={current ? 'page' : undefined} data-tab={tab.key} className={styles.iconTab}>{icon}</button>
+              return <button key={tab.key} type="button" onClick={tab.onClick} aria-haspopup={tab.panel ? 'dialog' : undefined} aria-label={tab.label} title={tab.label} aria-current={current ? 'page' : undefined} data-tab={tab.key} className={styles.iconTab}>{icon}</button>
             })}
-          </nav>
+          </nav>}
         </div>
       </div>
     </header>
 
     {/* Telemóvel: barra fixa em baixo com Pagos/Ganhos, Regras, Definições/Conta e Início. */}
-    <nav className={styles.bottomBar} aria-label="Páginas" style={{ '--tab': Math.max(0, bottomTabs.findIndex(tab => tab.key === activeHeaderTab)), '--tabs': bottomTabs.length, '--shown': bottomTabs.some(tab => tab.key === activeHeaderTab) ? 1 : 0 } as CSSProperties}>
+    {!embedded && signedIn && <nav className={styles.bottomBar} aria-label="Páginas" style={{ '--tab': Math.max(0, bottomTabs.findIndex(tab => tab.key === activeHeaderTab)), '--tabs': bottomTabs.length, '--shown': bottomTabs.some(tab => tab.key === activeHeaderTab) ? 1 : 0 } as CSSProperties}>
       <span className={styles.bottomIndicator} aria-hidden="true" />
       {bottomTabs.map(tab => {
         const current = tab.key === activeHeaderTab
         const content = <><tab.icon size={19} strokeWidth={1.6} aria-hidden="true" /><span>{tab.short}</span></>
-        return tab.key === 'home'
-          ? <Link key={tab.key} href={`/${lb.slug}`} scroll onClick={tab.onClick} aria-current={current ? 'page' : undefined} className={styles.bottomTab}>{content}</Link>
-          : <button key={tab.key} type="button" onClick={tab.onClick} aria-haspopup="dialog" aria-current={current ? 'page' : undefined} className={styles.bottomTab}>{content}</button>
+        return <button key={tab.key} type="button" onClick={tab.onClick} aria-haspopup={tab.panel ? 'dialog' : undefined} aria-current={current ? 'page' : undefined} className={styles.bottomTab}>{content}</button>
       })}
-    </nav>
+    </nav>}
 
     <main className={styles.main}>
       <h1 className={styles.srOnly}>{lb.name} · {name}</h1>
-      {isOwner && shownPrize ? <section className={summary.timerSection} aria-label="Entregar prémios">
-        {/* Período fechado no servidor e por entregar: o painel abre e não se fecha até o streamer escolher uma opção. */}
-        <PrizeDueBanner prize={shownPrize} leaderboardId={lb.id} returnTo={`/${lb.slug}`} member={member} required={prizeDue != null && !prizeDue.processing && !sandbox} />
-      </section> : clockFor && <section className={summary.timerSection} aria-label="Fim da competição">
-        <CompetitionClock target={clockFor} onEnd={isOwner ? endClock : undefined} />
-      </section>}
+      {view === 'rules' ? <section className={styles.rulesPage} aria-labelledby="rules-title">
+        <h2 id="rules-title" className={styles.rulesTitle}>Regras</h2>
+        <ol className={styles.rulesSteps}>
+          <li><strong>1. Entra com o TikTok</strong>
+            <p>Clica em “Participar” e entra com a tua conta de TikTok. Não precisas de fazer mais nada: os teus vídeos passam a ser contados automaticamente.</p></li>
+          <li><strong>2. Uma conta, um streamer</strong>
+            <p>Cada conta de TikTok só pode participar na competição de um streamer. Se fazes clips de vários streamers, usa uma conta diferente para cada um.</p></li>
+          <li><strong>3. Publica clips de {name}</strong>
+            <p>Contam os clips das streams de {name} publicados durante o mês. Os vídeos têm de estar públicos.</p></li>
+          <li><strong>4. Liga o clip à live com o #</strong>
+            <p>Escreve na descrição do clip o dia da live, por exemplo <b>#19/11</b>. A hashtag de cada live está na secção “Absolute Cinema”, por baixo da data: basta copiá-la. Assim o clip aparece nessa live.</p></li>
+          <li><strong>5. Sobe na competição</strong>
+            <p>A tabela é feita pelas visualizações dos teus clips e atualiza-se sozinha ao longo do dia.</p></li>
+          <li><strong>6. Recebe o prémio</strong>
+            <p>No fim do mês, os primeiros lugares recebem o prémio definido pelo streamer.</p></li>
+        </ol>
+        <HowItWorksMedia leaderboardId={lb.id}
+          initial={sandbox && demoHowMedia !== undefined ? demoHowMedia : lb.how_media_url ? { url: lb.how_media_url, kind: lb.how_media_type === 'video' ? 'video' : 'image' } : null}
+          editable={isOwner && (sandbox || (!demo && 'how_media_url' in lb))} sandbox={sandbox} onChange={sandbox ? setDemoHowMedia : undefined} />
+        <p className={styles.rulesWarning}>Views compradas, clips copiados de outras pessoas ou vídeos que não são sobre {name} levam à desqualificação.</p>
+      </section> : <>
+        {isOwner && shownPrize ? <section className={summary.timerSection} aria-label="Entregar prémios">
+          {/* Período fechado no servidor e por entregar: o painel abre e não se fecha até o streamer escolher uma opção. */}
+          <PrizeDueBanner prize={shownPrize} leaderboardId={lb.id} returnTo={`/${lb.slug}`} member={member} required={prizeDue != null && !prizeDue.processing && !sandbox} />
+        </section> : clockFor && <section className={summary.timerSection} aria-label="Fim da competição">
+          <CompetitionClock target={clockFor} onEnd={isOwner ? endClock : undefined} />
+        </section>}
 
-      <section className={summary.stats} aria-label="Estatísticas da competição">
-        {[{ label: 'Views da comunidade', shortLabel: 'Views', value: totals.total_views, compact: true, detail: periodLabel(periodKey), icon: Eye, tone: 'orange' },
-          { label: 'Clips publicados', shortLabel: 'Clips', value: totals.total_clips, compact: false, detail: 'Momentos que ficaram', icon: Film, tone: 'blue' },
-          { label: 'Clippers na corrida', shortLabel: 'Clippers', value: totals.active_clippers, compact: false, detail: 'Juntos pelo mesmo objetivo', icon: Users, tone: 'green' },
-          { label: 'Likes nos clips', shortLabel: 'Likes', value: totals.total_likes, compact: true, detail: 'O apoio da comunidade', icon: Heart, tone: 'pink' }].map(stat => {
-            const content = <>
-            <span className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={14} /></span></span>
-            <strong><AnimatedNumber value={stat.value} compact={stat.compact} /></strong><span>{stat.detail}</span>
-            </>
-            // Só o streamer abre as estatísticas; para os outros os cartões continuam só informativos.
-            return isOwner ? <button type="button" className={summary.stat} key={stat.label} onClick={() => setInsightsOpen(true)}
-              onPointerEnter={() => { loadInsights(lb.slug, insightsPeriod).catch(() => {}) }} aria-haspopup="dialog" title="Ver estatísticas">{content}</button>
-              : <div className={summary.stat} key={stat.label}>{content}</div>
-          })}
-      </section>
-
-      <section className={ranking.section} id="ranking" aria-labelledby="ranking-title">
-        <div className={ranking.panel}>
-        <div className={ranking.header}>
-        <h2 id="ranking-title" className={styles.srOnly}>Classificação dos Clippers</h2>
-        <div className={ranking.tableToolbar}>
-          <nav className={ranking.tabs} aria-label="Ordenação da competição">
-            <Link href={href(currentPeriod, 'views')} onClick={go(currentPeriod, 'views', 'views')} scroll={false} aria-current={shownTab === 'views' ? 'page' : undefined}>{periods.length > 1 ? 'Este mês' : 'Mais views'}</Link>
-            <Link href={href(currentPeriod, 'media')} onClick={go(currentPeriod, 'media', 'media')} scroll={false} aria-current={shownTab === 'media' ? 'page' : undefined}>Maior média</Link>
-            {periods.length > 1 && <Link href={href(ALL_TIME, 'views')} onClick={go(ALL_TIME, 'views', 'history')} scroll={false} aria-current={shownTab === 'history' ? 'page' : undefined}>De sempre</Link>}
-          </nav>
-        </div>
-        </div>
-
-        {podium.length > 0 && <div key={`podium-${periodKey}`} className={ranking.podiumRow} style={isPending ? { opacity: .55, transition: 'opacity 150ms' } : undefined} aria-label={isHistory ? 'Pódio de sempre' : 'Pódio do mês'}>
-          <div className={ranking.podiumStage}>
-            {[podium[1], podium[0], podium[2]].filter(Boolean).map(row => {
-              const index = podium.indexOf(row)
-              const reward = rewards.find(r => r.position === index + 1)
-              const prizeText = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label ?? null
-              return <button type="button" onClick={() => setSelectedClipper(row)} onPointerEnter={prefetchClipper(row)} onFocus={prefetchClipper(row)} aria-label={`Ver perfil de ${row.displayName}`} aria-haspopup="dialog" key={row.participantId} className={`${ranking.podiumColumn} ${ranking[`podiumPlace${index + 1}`]}`}>
-                <span className={ranking.podiumRing}>
-                  
-                  <Portrait src={row.avatarUrl} name={row.displayName} className={ranking.podiumPortrait} />
-                </span>
-                <strong>{row.displayName}</strong>
-                <span className={ranking.podiumPill} title={prizeHint(reward)}><Gift size={10} /><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prizeText ?? compactNumber(row.totalViews)}</PrizeAmount></span>
-                <span className={ranking.podiumBlock}>
-                  <PodiumSurface place={index + 1} />
-                  <Laurel className={ranking.podiumWreath} />
-                  <span className={ranking.podiumNumber}>{index + 1}</span>
-                </span>
-              </button>
+        <section className={summary.stats} aria-label="Estatísticas da competição">
+          {[{ label: 'Views da comunidade', shortLabel: 'Views', value: totals.total_views, compact: true, detail: periodLabel(periodKey), icon: Eye, tone: 'orange' },
+            { label: 'Clips publicados', shortLabel: 'Clips', value: totals.total_clips, compact: false, detail: 'Momentos que ficaram', icon: Film, tone: 'blue' },
+            { label: 'Clippers na corrida', shortLabel: 'Clippers', value: totals.active_clippers, compact: false, detail: 'Juntos pelo mesmo objetivo', icon: Users, tone: 'green' },
+            { label: 'Likes nos clips', shortLabel: 'Likes', value: totals.total_likes, compact: true, detail: 'O apoio da comunidade', icon: Heart, tone: 'pink' }].map(stat => {
+              const content = <>
+              <span className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={14} /></span></span>
+              <strong><AnimatedNumber value={stat.value} compact={stat.compact} /></strong><span>{stat.detail}</span>
+              </>
+              // Só o streamer abre as estatísticas; para os outros os cartões continuam só informativos.
+              return isOwner ? <button type="button" className={summary.stat} key={stat.label} onClick={() => setInsightsOpen(true)}
+                onPointerEnter={() => { loadInsights(lb.slug, insightsPeriod).catch(() => {}) }} aria-haspopup="dialog" title="Ver estatísticas">{content}</button>
+                : <div className={summary.stat} key={stat.label}>{content}</div>
             })}
-          </div>
-          <div className={ranking.podiumHeadline}>
-            <button className={ranking.howItWorks} onClick={() => setRulesOpen(true)}>Como funciona</button>
-            <strong>{podiumHeadline}</strong>
-            <span><Clock size={12} />{periodLabel(periodKey)}</span>
-          </div>
-        </div>}
+        </section>
 
-        <div className={ranking.tableScroll} style={isPending ? { opacity: .55, transition: 'opacity 150ms' } : undefined} aria-busy={isPending} tabIndex={0} role="region" aria-label="Estatísticas dos clippers">
-          <table className={ranking.table} data-sort={sort}>
-            <thead><tr>
-              <th scope="col">Rank</th><th scope="col">Clipper</th>
-              <th scope="col" aria-sort={sort === 'views' ? 'descending' : 'none'}><Link href={href(periodKey, 'views')} onClick={go(periodKey, 'views', isHistory ? 'history' : 'views')} scroll={false}>{periodKey === ALL_TIME ? 'Views totais' : 'Views no mês'}</Link></th>
-              <th scope="col" aria-sort={sort === 'media' ? 'descending' : 'none'}><Link href={href(currentPeriod, 'media')} onClick={go(currentPeriod, 'media', 'media')} scroll={false}>Média / TikTok</Link></th>
-              <th scope="col">Likes</th><th scope="col">Seguidores</th><th scope="col">Clips</th><th scope="col">Prémios</th>
-            </tr></thead>
-            <tbody ref={tableBody}>{rows.map((row, i) => {
-              const position = i + 1
-              const officialPosition = officialPositions.get(row.participantId) ?? 0
-              const reward = !isHistory ? rewards.find(r => r.position === officialPosition) : undefined
-              const prize = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label
-              return <tr key={row.participantId} data-id={row.participantId} className={ranking.clipperRow} onClick={() => setSelectedClipper(row)} onPointerEnter={prefetchClipper(row)} onFocus={prefetchClipper(row)}>
-                <td><span className={`${ranking.position} ${position <= 3 ? ranking[`rank${position}`] : ''}`}>{position <= 3 && <Laurel className={ranking.positionWreath} />}<span className={ranking.positionNumber}>{position}</span></span></td>
-                <td><button type="button" className={ranking.clipperCell} aria-haspopup="dialog" title={`Ver perfil de ${row.displayName}`}><Portrait src={row.avatarUrl} name={row.displayName} /><strong>{row.displayName}</strong></button></td>
-                <td className={ranking.viewsCell}>{compactNumber(row.totalViews)}</td>
-                <td className={ranking.viewsCell}>{compactNumber(row.avgViews)}</td>
-                <td className={ranking.viewsCell}>{compactNumber(row.totalLikes)}</td>
-                <td className={ranking.viewsCell}>{row.followerCount == null ? '—' : compactNumber(row.followerCount)}</td>
-                <td className={ranking.viewsCell}>{fullNumber(row.videoCount)}</td>
-                <td className={ranking.prizeCell} title={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null) ? undefined : prizeHint(reward) ?? prize ?? undefined}><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prize ?? '—'}</PrizeAmount></td>
-              </tr>
-            })}</tbody>
-          </table>
-        </div>
-        {rows.length === 0 && <div className={styles.empty}><Users size={24} /><h3>A corrida começa contigo</h3><p>Ainda não há participantes nesta competição.</p>{canJoin && <a className={styles.primaryButton} href={joinHref}>Participar</a>}</div>}
-        </div>
-      </section>
+        <section className={ranking.section} id="ranking" aria-labelledby="ranking-title">
+          <div className={ranking.panel}>
+          <div className={ranking.header}>
+          <h2 id="ranking-title" className={styles.srOnly}>Classificação dos Clippers</h2>
+          <div className={ranking.tableToolbar}>
+            <nav className={ranking.tabs} aria-label="Ordenação da competição">
+              <Link href={href(currentPeriod, 'views')} onClick={go(currentPeriod, 'views', 'views')} scroll={false} aria-current={shownTab === 'views' ? 'page' : undefined}>{periods.length > 1 ? 'Este mês' : 'Mais views'}</Link>
+              <Link href={href(currentPeriod, 'media')} onClick={go(currentPeriod, 'media', 'media')} scroll={false} aria-current={shownTab === 'media' ? 'page' : undefined}>Maior média</Link>
+              {periods.length > 1 && <Link href={href(ALL_TIME, 'views')} onClick={go(ALL_TIME, 'views', 'history')} scroll={false} aria-current={shownTab === 'history' ? 'page' : undefined}>De sempre</Link>}
+            </nav>
+          </div>
+          </div>
 
-      <LivesView demo={demo} initialLives={lives} timezone={lb.timezone} clips={clips} />
+          {podium.length > 0 && <div key={`podium-${periodKey}`} className={ranking.podiumRow} style={isPending ? { opacity: .55, transition: 'opacity 150ms' } : undefined} aria-label={isHistory ? 'Pódio de sempre' : 'Pódio do mês'}>
+            <div className={ranking.podiumStage}>
+              {[podium[1], podium[0], podium[2]].filter(Boolean).map(row => {
+                const index = podium.indexOf(row)
+                const reward = rewards.find(r => r.position === index + 1)
+                const prizeText = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label ?? null
+                return <button type="button" onClick={() => setSelectedClipper(row)} onPointerEnter={prefetchClipper(row)} onFocus={prefetchClipper(row)} aria-label={`Ver perfil de ${row.displayName}`} aria-haspopup="dialog" key={row.participantId} className={`${ranking.podiumColumn} ${ranking[`podiumPlace${index + 1}`]}`}>
+                  <span className={ranking.podiumRing}>
+                  
+                    <Portrait src={row.avatarUrl} name={row.displayName} className={ranking.podiumPortrait} />
+                  </span>
+                  <strong>{row.displayName}</strong>
+                  <span className={ranking.podiumPill} title={prizeHint(reward)}><Gift size={10} /><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prizeText ?? compactNumber(row.totalViews)}</PrizeAmount></span>
+                  <span className={ranking.podiumBlock}>
+                    <PodiumSurface place={index + 1} />
+                    <Laurel className={ranking.podiumWreath} />
+                    <span className={ranking.podiumNumber}>{index + 1}</span>
+                  </span>
+                </button>
+              })}
+            </div>
+            <div className={ranking.podiumHeadline}>
+              <button className={ranking.howItWorks} onClick={() => showView('rules')}>Como funciona</button>
+              <strong>{podiumHeadline}</strong>
+              <span><Clock size={12} />{periodLabel(periodKey)}</span>
+            </div>
+          </div>}
+
+          <div className={ranking.tableScroll} style={isPending ? { opacity: .55, transition: 'opacity 150ms' } : undefined} aria-busy={isPending} tabIndex={0} role="region" aria-label="Estatísticas dos clippers">
+            <table className={ranking.table} data-sort={sort}>
+              <thead><tr>
+                <th scope="col">Rank</th><th scope="col">Clipper</th>
+                <th scope="col" aria-sort={sort === 'views' ? 'descending' : 'none'}><Link href={href(periodKey, 'views')} onClick={go(periodKey, 'views', isHistory ? 'history' : 'views')} scroll={false}>{periodKey === ALL_TIME ? 'Views totais' : 'Views no mês'}</Link></th>
+                <th scope="col" aria-sort={sort === 'media' ? 'descending' : 'none'}><Link href={href(currentPeriod, 'media')} onClick={go(currentPeriod, 'media', 'media')} scroll={false}>Média / TikTok</Link></th>
+                <th scope="col">Likes</th><th scope="col">Seguidores</th><th scope="col">Clips</th><th scope="col">Prémios</th>
+              </tr></thead>
+              <tbody ref={tableBody}>{rows.map((row, i) => {
+                const position = i + 1
+                const officialPosition = officialPositions.get(row.participantId) ?? 0
+                const reward = !isHistory ? rewards.find(r => r.position === officialPosition) : undefined
+                const prize = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label
+                return <tr key={row.participantId} data-id={row.participantId} className={ranking.clipperRow} onClick={() => setSelectedClipper(row)} onPointerEnter={prefetchClipper(row)} onFocus={prefetchClipper(row)}>
+                  <td><span className={`${ranking.position} ${position <= 3 ? ranking[`rank${position}`] : ''}`}>{position <= 3 && <Laurel className={ranking.positionWreath} />}<span className={ranking.positionNumber}>{position}</span></span></td>
+                  <td><button type="button" className={ranking.clipperCell} aria-haspopup="dialog" title={`Ver perfil de ${row.displayName}`}><Portrait src={row.avatarUrl} name={row.displayName} /><strong>{row.displayName}</strong></button></td>
+                  <td className={ranking.viewsCell}>{compactNumber(row.totalViews)}</td>
+                  <td className={ranking.viewsCell}>{compactNumber(row.avgViews)}</td>
+                  <td className={ranking.viewsCell}>{compactNumber(row.totalLikes)}</td>
+                  <td className={ranking.viewsCell}>{row.followerCount == null ? '—' : compactNumber(row.followerCount)}</td>
+                  <td className={ranking.viewsCell}>{fullNumber(row.videoCount)}</td>
+                  <td className={ranking.prizeCell} title={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null) ? undefined : prizeHint(reward) ?? prize ?? undefined}><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prize ?? '—'}</PrizeAmount></td>
+                </tr>
+              })}</tbody>
+            </table>
+          </div>
+          {rows.length === 0 && <div className={styles.empty}><Users size={24} /><h3>A corrida começa contigo</h3><p>Ainda não há participantes nesta competição.</p>{canJoin && <a className={styles.primaryButton} href={joinHref}>Participar</a>}</div>}
+          </div>
+        </section>
+
+        <LivesView demo={demo} initialLives={lives} timezone={lb.timezone} clips={clips} />
+      </>}
 
       <footer className={styles.siteFooter}>
         <p className={styles.siteFooterNote}>{demo ? 'Página de demonstração · ' : ''}<Link href="/">© {new Date().getFullYear()} farmerrr</Link></p>
       </footer>
     </main>
 
-    {rulesOpen && <SettingsDrawer title="Como funciona" closeLabel="Fechar regras" onClose={() => setRulesOpen(false)}>
-      <ol className={styles.rulesSteps}>
-        <li><strong>1. Entra com o TikTok</strong>
-          <p>Clica em “Participar” e entra com a tua conta de TikTok. Não precisas de fazer mais nada: os teus vídeos passam a ser contados automaticamente.</p></li>
-        <li><strong>2. Uma conta, um streamer</strong>
-          <p>Cada conta de TikTok só pode participar na competição de um streamer. Se fazes clips de vários streamers, usa uma conta diferente para cada um.</p></li>
-        <li><strong>3. Publica clips de {name}</strong>
-          <p>Contam os clips das streams de {name} publicados durante o mês. Os vídeos têm de estar públicos.</p></li>
-        <li><strong>4. Liga o clip à live com o #</strong>
-          <p>Escreve na descrição do clip o dia da live, por exemplo <b>#19/11</b>. A hashtag de cada live está na secção “Absolute Cinema”, por baixo da data: basta copiá-la. Assim o clip aparece nessa live.</p></li>
-        <li><strong>5. Sobe na competição</strong>
-          <p>A tabela é feita pelas visualizações dos teus clips e atualiza-se sozinha ao longo do dia.</p></li>
-        <li><strong>6. Recebe o prémio</strong>
-          <p>No fim do mês, os primeiros lugares recebem o prémio definido pelo streamer.</p></li>
-      </ol>
-      <HowItWorksMedia leaderboardId={lb.id}
-        initial={sandbox && demoHowMedia !== undefined ? demoHowMedia : lb.how_media_url ? { url: lb.how_media_url, kind: lb.how_media_type === 'video' ? 'video' : 'image' } : null}
-        editable={isOwner && (sandbox || (!demo && 'how_media_url' in lb))} sandbox={sandbox} onChange={sandbox ? setDemoHowMedia : undefined} />
-      <p className={styles.rulesWarning}>Views compradas, clips copiados de outras pessoas ou vídeos que não são sobre {name} levam à desqualificação.</p>
-    </SettingsDrawer>}
     {moneyOpen && (isOwner ? paidContent : earningsContent) != null && <SettingsDrawer title={isOwner ? 'Pagos' : 'Ganhos'} closeLabel={isOwner ? 'Fechar pagos' : 'Fechar ganhos'} onClose={() => setMoneyOpen(false)}>{isOwner ? paidContent : earningsContent}</SettingsDrawer>}
     {insightsOpen && isOwner && <InsightsDrawer key={insightsPeriod} slug={lb.slug} periodKey={insightsPeriod} onClose={() => setInsightsOpen(false)} />}
     {selectedClipper && <ClipperDialog key={`${selectedClipper.participantId}-${periodKey}`} clipper={selectedClipper} slug={lb.slug} periodKey={periodKey} onClose={() => setSelectedClipper(null)}

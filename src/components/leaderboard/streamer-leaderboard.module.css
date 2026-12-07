@@ -106,6 +106,10 @@
 .rulesDialog[open]::backdrop { animation: rulesBackdropEnter 220ms ease-out both; }
 .rulesContent { display: grid; gap: 14px; margin-top: 22px; color: #c4c4ce; font-size: 14px; line-height: 1.8; }
 .rulesContent p { margin: 0; }
+/* Página das Regras (?pagina=regras): o cabeçalho fica, o corpo troca. */
+.rulesPage { margin: 48px 0 0; }
+.rulesTitle { margin: 0 0 32px; color: var(--color-fg); font-size: 32px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+@media (max-width: 700px) { .rulesPage { margin-top: 32px; } .rulesTitle { font-size: 26px; margin-bottom: 24px; } }
 .rulesSteps { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .rulesSteps strong { display: block; color: var(--color-fg); font-size: 15px; line-height: 1.4; }
 .rulesSteps p { margin: 2px 0 0; color: var(--color-fg-muted); font-size: 14px; line-height: 1.6; }
@@ -141,7 +145,7 @@
 /* Barra de baixo (só no telemóvel), sempre visível. O fundo do selecionado desliza entre os itens. */
 .bottomBar { display: none; }
 @media (max-width: 700px) {
-  .page { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .page:not([data-embedded]) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .bottomBar { position: fixed; inset: auto 0 0; z-index: 40; display: flex; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid #202023; background: rgb(8 8 10 / .9); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
   .bottomIndicator { position: absolute; top: 6px; left: 8px; width: calc((100% - 16px) / var(--tabs)); height: 52px; border-radius: var(--radius-ui); background: #1d1d21;
