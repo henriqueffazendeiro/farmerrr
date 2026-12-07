@@ -39,7 +39,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * As definições do clipper, com a mesma estrutura das do streamer: foto e TikTok, Discord, ganhos com "Levantar"
  * e "Terminar sessão". Usadas no painel lateral da página do streamer e na página /join/…/conta.
  */
-export function ClipperSettingsView({ data, premios, preview = false }: { data: ClipperSettingsData; premios?: string; preview?: boolean }) {
+/** showPrizes: false na página do streamer, onde os ganhos têm o seu próprio painel (ícone de dinheiro). */
+export function ClipperSettingsView({ data, premios, preview = false, showPrizes = true }: { data: ClipperSettingsData; premios?: string; preview?: boolean; showPrizes?: boolean }) {
   return <div>
     <section aria-label="Conta" className="mb-6">
       <div className="flex flex-wrap items-center gap-6">
@@ -67,7 +68,7 @@ export function ClipperSettingsView({ data, premios, preview = false }: { data: 
 
     <ClipperContactForm slug={data.slug} discord={data.discord} email={data.email} preview={preview} />
 
-    {data.prizes && <Section title="Ganhos">
+    {showPrizes && data.prizes && <Section title="Ganhos">
       {premios && prizeNotices[premios] && <p role="status" className="mb-2 text-sm">{prizeNotices[premios]}</p>}
       <ClipperPrizesView prizes={data.prizes} account={data.payoutAccount} slug={data.slug} preview={preview} />
     </Section>}

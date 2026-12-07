@@ -12,9 +12,10 @@ import { SettingsContent } from '@/components/dashboard/settings-content'
 import { joinFormProps } from '@/components/leaderboard/join-content'
 import { PageReady } from '@/components/dashboard/page-ready'
 import { creatorIsMember } from '@/lib/billing/stripe'
-import { duePrize, upcomingPrize } from '@/lib/prizes/payments'
+import { duePrize, paidPrizeMonths, upcomingPrize } from '@/lib/prizes/payments'
+import { StreamerPaidView } from '@/components/prizes/streamer-paid'
 import { ClipperSettingsView, clipperSettingsData } from '@/components/clipper/clipper-settings'
-import { prizeNotices } from '@/components/prizes/clipper-prizes'
+import { ClipperPrizesView, prizeNotices } from '@/components/prizes/clipper-prizes'
 import { streamerPrizeNotices } from '@/components/prizes/streamer-prizes'
 import { withdrawPrizesAction } from '@/lib/prizes/actions'
 import { money } from '@/lib/format'
@@ -126,11 +127,21 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const availableCents = available.reduce((sum, prize) => sum + prize.amount_cents, 0)
   // Clipper banido: só vê o pop-up "Banido" (não se fecha), sem a Conta nem os outros pop-ups.
   const banned = clipperData?.banned ?? null
+  // Painel "Pagos" do streamer (ícone de dinheiro): os meses de prémios já pagos ou entregues.
+  const paidMonths = isOwner && !sandbox ? await paidPrizeMonths(leaderboard.id)
+    .catch(error => { console.error('[paid prizes]', error instanceof Error ? error.message : error); return [] }) : []
+  // Painel "Ganhos" do clipper (ícone de dinheiro), separado da Conta.
+  const clipperEarnings = clipperData?.prizes && !banned ? <div>
+    {clipperNotice && <p role="status" className="mb-3 text-sm">{prizeNotices[clipperNotice]}</p>}
+    <ClipperPrizesView prizes={clipperData.prizes} account={clipperData.payoutAccount} slug={slug} />
+  </div> : undefined
   const showPrizeReady = !banned && availableCents > 0 && !premios && entrou !== '1'
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member}
     isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={currentPeriodEnd(leaderboard)}
-    clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} premios={clipperNotice} /> : undefined}
-    settingsOpen={(!banned && clipperNotice != null) || (isOwner && ownerNotice != null)}
+    clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} showPrizes={false} /> : undefined}
+    paidContent={isOwner ? <StreamerPaidView months={paidMonths} /> : undefined}
+    earningsContent={clipperEarnings} earningsOpen={clipperEarnings != null && clipperNotice != null}
+    settingsOpen={isOwner && ownerNotice != null}
     clippers={clippers} totals={totals} rewards={rewards}
     periods={periods} periodKey={periodKey}
     sandbox={sandbox} sort={ordem === 'media' ? 'media' : 'views'} demo={isDemoLeaderboard(leaderboard.id)} lives={lives} clips={clips} isLive={lives.some(live => live.isLive)}

@@ -122,3 +122,31 @@
 .siteFooterNote a { color: inherit; transition: color .15s ease; }
 .siteFooterNote a:hover, .siteFooterNote a:focus-visible { color: #ececf1; }
 @media (max-width: 700px) { .siteFooter { margin-top: 36px; padding-bottom: 28px; } }
+
+/* Ícones do cabeçalho como separadores: o fundo do selecionado desliza de ícone para ícone. */
+.iconTabs { --tab-size: var(--identity-height); --tab-gap: 4px; position: relative; display: flex; gap: var(--tab-gap); }
+.iconIndicator { position: absolute; top: 0; left: 0; width: var(--tab-size); height: var(--tab-size); border-radius: var(--radius-ui); background: #252529;
+  transform: translateX(calc(var(--tab) * (var(--tab-size) + var(--tab-gap)))); transition: transform .35s cubic-bezier(.22, 1, .36, 1); pointer-events: none; }
+.iconTab { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--tab-size); height: var(--tab-size); flex-shrink: 0;
+  border: 0; border-radius: var(--radius-ui); background: transparent; color: #8e8e96; cursor: pointer; }
+.iconTab:hover { color: #fff; }
+.iconTab[aria-current] { color: #fff; }
+/* Telemóvel: no cabeçalho só fica Definições/Conta; todos os ícones (incluindo esse) estão na barra de baixo. */
+@media (max-width: 700px) {
+  .iconTabs { --tab-size: 36px; --tab-gap: 2px; }
+  .iconTab:not([data-tab='settings']), .iconIndicator { display: none; }
+  .iconTab[data-tab='settings'][aria-current] { background: #252529; }
+}
+
+/* Barra de baixo (só no telemóvel), sempre visível. O fundo do selecionado desliza entre os itens. */
+.bottomBar { display: none; }
+@media (max-width: 700px) {
+  .page { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .bottomBar { position: fixed; inset: auto 0 0; z-index: 40; display: flex; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid #202023; background: rgb(8 8 10 / .9); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .bottomIndicator { position: absolute; top: 6px; left: 8px; width: calc((100% - 16px) / var(--tabs)); height: 52px; border-radius: var(--radius-ui); background: #1d1d21;
+    opacity: var(--shown); transform: translateX(calc(var(--tab) * 100%)); transition: transform .35s cubic-bezier(.22, 1, .36, 1), opacity .2s; pointer-events: none; }
+  .bottomTab { position: relative; display: flex; height: 52px; min-width: 0; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    border: 0; background: transparent; color: #8e8e96; font-size: 10px; font-weight: 500; white-space: nowrap; }
+  .bottomTab[aria-current] { color: #fff; }
+}

@@ -1,12 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { LivesView } from '@/components/lives/LivesView'
 import type { Live } from '@/components/lives/scale'
 import type { LiveClip } from '@/components/lives/live-clips'
-import { Clock, Eye, Film, Gift, Heart, Settings, UserRound, Users } from 'lucide-react'
+import { BookOpen, Clock, House, Eye, Film, Gift, Heart, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { DuePrize } from '@/lib/prizes/model'
 import { PrizeDueBanner } from '@/components/prizes/prize-due'
 import { automaticAllowed, feePercent, placeShare } from '@/lib/prizes/fees'
@@ -67,6 +67,12 @@ type Props = {
   settingsOpen?: boolean
   /** Página de demonstração aberta a todos: cada visitante é o "streamer", mas as alterações ficam só no ecrã. */
   sandbox?: boolean
+  /** Painel "Pagos" do streamer (prémios já pagos ou entregues). */
+  paidContent?: ReactNode
+  /** Painel "Ganhos" do clipper. */
+  earningsContent?: ReactNode
+  /** Abre os Ganhos logo ao carregar (ex.: depois de levantar). */
+  earningsOpen?: boolean
 }
 
 function Portrait({ src, name, className = '' }: { src: string | null; name: string; className?: string }) {
@@ -196,7 +202,7 @@ function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => voi
   </div>
 }
 
-export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false }: Props) {
+export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, paidContent, earningsContent, earningsOpen: openEarningsFirst = false }: Props) {
   // Demonstração: o que o visitante mudou (nome, foto, prémios) e quem baniu. Só vive nesta página, até sair ou atualizar.
   const [demoEdits, setDemoEdits] = useState<DemoEdits>({})
   const [demoBanned, setDemoBanned] = useState<Set<string>>(() => new Set())
@@ -232,6 +238,14 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }, [openSettingsFirst])
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [moneyOpen, setMoneyOpen] = useState(openEarningsFirst)
+  // O aviso dos ganhos fica no painel; o endereço deixa de o ter.
+  useEffect(() => {
+    if (!openEarningsFirst) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('premios')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }, [openEarningsFirst])
   // Demonstração: a imagem/vídeo do "Como funciona" fica só neste ecrã (sobrevive a fechar e abrir a janela).
   const [demoHowMedia, setDemoHowMedia] = useState<{ url: string; kind: 'image' | 'video' } | null | undefined>(undefined)
   const [insightsOpen, setInsightsOpen] = useState(false)
@@ -311,6 +325,17 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const canJoin = isActive && !isOwner && !isClipper
   const prefetchClipper = (row: ClipperRow) => () => { loadClipperDetails(lb.slug, row.participantId, periodKey).catch(() => {}) }
 
+  const moneyContent = isOwner ? paidContent : isClipper ? earningsContent : undefined
+  // Da esquerda para a direita: Pagos/Ganhos, Regras, Definições/Conta e a casa (a primeira, encostada à direita).
+  const headerTabs: { key: string; label: string; icon: LucideIcon; onClick: () => void }[] = [
+    ...(moneyContent != null ? [{ key: 'money', label: isOwner ? 'Pagos' : 'Ganhos', icon: Wallet, onClick: () => setMoneyOpen(true) }] : []),
+    { key: 'rules', label: 'Regras', icon: BookOpen, onClick: () => setRulesOpen(true) },
+    ...(isOwner || isClipper ? [{ key: 'settings', label: isOwner ? 'Definições' : 'Conta', icon: isOwner ? Settings : UserRound, onClick: () => setSettingsOpen(true) }] : []),
+    { key: 'home', label: 'Início', icon: House, onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+  ]
+  const bottomTabs = headerTabs.map(tab => ({ ...tab, short: tab.label }))
+  const activeHeaderTab = settingsOpen && (isOwner || isClipper) ? 'settings' : moneyOpen && moneyContent != null ? 'money' : rulesOpen ? 'rules' : 'home'
+
   return <div className={styles.page} data-product-page>
     {!demo && <AutoRefresh seconds={60} />}
 
@@ -332,12 +357,33 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         </div>
         <div className={styles.headerActions}>
           {canJoin && <a className={styles.primaryButton} href={joinHref}>Participar</a>}
-          {(isOwner || isClipper) && <button type="button" onClick={() => setSettingsOpen(true)} aria-haspopup="dialog" aria-label={isOwner ? 'Definições' : 'Conta'} title={isOwner ? 'Definições' : 'Conta'} className={styles.settingsLink}>
-            {isOwner ? <Settings size={18} strokeWidth={1.5} aria-hidden="true" /> : <UserRound size={18} strokeWidth={1.5} aria-hidden="true" />}
-          </button>}
+          {/* Ícones como separadores: Início, Regras, Pagos/Ganhos e Definições/Conta. O selecionado tem um fundo
+              que desliza para o ícone do painel aberto; sem painel aberto, fica na casa. */}
+          <nav className={styles.iconTabs} aria-label="Páginas" style={{ '--tab': Math.max(0, headerTabs.findIndex(tab => tab.key === activeHeaderTab)) } as CSSProperties}>
+            <span className={styles.iconIndicator} aria-hidden="true" />
+            {headerTabs.map(tab => {
+              const current = tab.key === activeHeaderTab
+              const icon = <tab.icon size={18} strokeWidth={1.5} aria-hidden="true" />
+              return tab.key === 'home'
+                ? <Link key={tab.key} href={`/${lb.slug}`} scroll onClick={tab.onClick} aria-label={tab.label} title={tab.label} aria-current={current ? 'page' : undefined} data-tab={tab.key} className={styles.iconTab}>{icon}</Link>
+                : <button key={tab.key} type="button" onClick={tab.onClick} aria-haspopup="dialog" aria-label={tab.label} title={tab.label} aria-current={current ? 'page' : undefined} data-tab={tab.key} className={styles.iconTab}>{icon}</button>
+            })}
+          </nav>
         </div>
       </div>
     </header>
+
+    {/* Telemóvel: barra fixa em baixo com Pagos/Ganhos, Regras, Definições/Conta e Início. */}
+    <nav className={styles.bottomBar} aria-label="Páginas" style={{ '--tab': Math.max(0, bottomTabs.findIndex(tab => tab.key === activeHeaderTab)), '--tabs': bottomTabs.length, '--shown': bottomTabs.some(tab => tab.key === activeHeaderTab) ? 1 : 0 } as CSSProperties}>
+      <span className={styles.bottomIndicator} aria-hidden="true" />
+      {bottomTabs.map(tab => {
+        const current = tab.key === activeHeaderTab
+        const content = <><tab.icon size={19} strokeWidth={1.6} aria-hidden="true" /><span>{tab.short}</span></>
+        return tab.key === 'home'
+          ? <Link key={tab.key} href={`/${lb.slug}`} scroll onClick={tab.onClick} aria-current={current ? 'page' : undefined} className={styles.bottomTab}>{content}</Link>
+          : <button key={tab.key} type="button" onClick={tab.onClick} aria-haspopup="dialog" aria-current={current ? 'page' : undefined} className={styles.bottomTab}>{content}</button>
+      })}
+    </nav>
 
     <main className={styles.main}>
       <h1 className={styles.srOnly}>{lb.name} · {name}</h1>
@@ -462,6 +508,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         editable={isOwner && (sandbox || (!demo && 'how_media_url' in lb))} sandbox={sandbox} onChange={sandbox ? setDemoHowMedia : undefined} />
       <p className={styles.rulesWarning}>Views compradas, clips copiados de outras pessoas ou vídeos que não são sobre {name} levam à desqualificação.</p>
     </SettingsDrawer>}
+    {moneyOpen && (isOwner ? paidContent : earningsContent) != null && <SettingsDrawer title={isOwner ? 'Pagos' : 'Ganhos'} closeLabel={isOwner ? 'Fechar pagos' : 'Fechar ganhos'} onClose={() => setMoneyOpen(false)}>{isOwner ? paidContent : earningsContent}</SettingsDrawer>}
     {insightsOpen && isOwner && <InsightsDrawer key={insightsPeriod} slug={lb.slug} periodKey={insightsPeriod} onClose={() => setInsightsOpen(false)} />}
     {selectedClipper && <ClipperDialog key={`${selectedClipper.participantId}-${periodKey}`} clipper={selectedClipper} slug={lb.slug} periodKey={periodKey} onClose={() => setSelectedClipper(null)}
       onBan={isOwner && (!demo || sandbox) ? () => { setBanTarget(selectedClipper); setSelectedClipper(null) } : undefined} />}

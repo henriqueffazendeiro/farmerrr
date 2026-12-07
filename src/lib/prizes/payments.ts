@@ -256,3 +256,39 @@ export async function refundPrizeCharge(charge: Stripe.Charge) {
   await db.from('prize_payments').update({ status: 'refunded' }).eq('id', payment.id)
   await db.from('prize_payouts').update({ status: 'canceled' }).eq('payment_id', payment.id).in('status', ['awaiting_payment', 'available'])
 }
+
+/** Um mês de prémios já pago ou entregue pelo streamer, com os vencedores. */
+export type PaidPrizeMonth = {
+  id: string
+  title: string
+  method: 'stripe' | 'manual'
+  paidAt: string | null
+  prizesCents: number
+  feeCents: number
+  currency: string
+  winners: { position: number; name: string; avatarUrl: string | null; amountCents: number; status: PrizePayout['status'] }[]
+}
+
+/** Histórico do streamer: prémios pagos no site ou entregues diretamente, mais recentes primeiro. */
+export async function paidPrizeMonths(leaderboardId: string): Promise<PaidPrizeMonth[]> {
+  const db = createAdminClient()
+  const { data: payments, error } = await db.from('prize_payments').select('*').eq('leaderboard_id', leaderboardId)
+    .eq('status', 'paid').order('paid_at', { ascending: false })
+  if (error) throw error
+  if (!payments?.length) return []
+  const { data: payouts } = await db.from('prize_payouts').select('*').in('payment_id', payments.map(p => p.id)).order('position')
+  const profileIds = [...new Set((payouts ?? []).map(p => p.clipper_profile_id).filter((id): id is string => !!id))]
+  const { data: profiles } = profileIds.length
+    ? await db.from('clipper_profiles').select('id,display_name,avatar_url').in('id', profileIds) : { data: [] }
+  const profileOf = new Map((profiles ?? []).map(p => [p.id, p]))
+  return (payments as PrizePayment[]).map(payment => ({
+    id: payment.id, title: prizeTitle(payment.period_key), method: payment.method, paidAt: payment.paid_at,
+    prizesCents: payment.prizes_cents, feeCents: payment.fee_cents, currency: payment.currency,
+    winners: (payouts ?? []).filter(p => p.payment_id === payment.id).map(p => {
+      const profile = p.clipper_profile_id ? profileOf.get(p.clipper_profile_id) : undefined
+      // Pago no site: o prémio do clipper é o líquido mais a taxa e os custos que lhe saíram.
+      return { position: p.position, name: profile?.display_name ?? 'Clipper', avatarUrl: profile?.avatar_url ?? null,
+        amountCents: payment.method === 'manual' ? p.amount_cents : p.amount_cents + p.fee_cents, status: p.status }
+    }),
+  }))
+}
