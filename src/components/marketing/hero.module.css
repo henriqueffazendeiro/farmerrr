@@ -92,6 +92,13 @@
     background-color 0.16s ease;
 }
 
+/* Versão maior (como o "Buy a license" do slideshow.sh), usada nos preços. */
+.btnLg {
+  height: 3rem;
+  padding-inline: 1.5rem;
+  font-size: 1rem;
+}
+
 .btn:active {
   transition-duration: 70ms;
   transform: scale(0.97);

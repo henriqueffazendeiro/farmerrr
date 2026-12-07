@@ -8,7 +8,7 @@ import { PlatformSwap } from './platform-swap'
 export function EcosystemStrip() {
   return (
     <section id="ecossistema" aria-label="Integrações" className="scroll-mt-20 px-5 pt-12 pb-20 sm:px-6 sm:py-32">
-      <div className={cn(styles.statement, 'mx-auto max-w-[60rem] text-center')}>
+      <div className={cn(styles.statement, 'reveal mx-auto max-w-[60rem] text-center')}>
         <p className={styles.dimOut}>
           Ainda contas visualizações{' '}
           <span className={cn(styles.word, styles.red)}>

@@ -83,7 +83,7 @@ export function InteractiveDemo() {
 
   return (
     <section id="como-funciona" className="scroll-mt-20 pb-16 sm:pb-20">
-      <Container>
+      <Container className="reveal">
         <div className="mb-4 flex items-center justify-end gap-2 pr-4">
           <svg
             aria-hidden

@@ -106,7 +106,7 @@ export function PricingCards({ className }: { className?: string } = {}) {
             // Registo (ou sessão) → Checkout do Stripe do plano anual.
             href={`/entrar?seguinte=${encodeURIComponent('/dashboard/subscricao')}`}
             // Mesmo botão (bordas e brilho) do "Tornar-me membro" do hero.
-            className={cn(hero.btn, hero.rainbow, 'w-full')}
+            className={cn(hero.btn, hero.btnLg, hero.rainbow, 'w-full')}
           >
             <span>Tornar-me membro · {PRICE}</span>
           </Link>

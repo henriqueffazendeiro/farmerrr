@@ -37,7 +37,7 @@ export function FaqSection({ contained = false }: { contained?: boolean } = {}) 
 
   return (
     <section id="faq" aria-labelledby="faq-title" className={contained ? 'scroll-mt-24 pb-20 sm:pb-28' : 'scroll-mt-24 py-20 sm:py-28'}>
-      <Container>
+      <Container className="reveal">
         <div className={contained ? 'border-t border-line/50 pt-20 sm:pt-28' : undefined}>
           {/* Mesmo tamanho do título "Torna-te membro." */}
           <h2 id="faq-title" className="mx-auto mb-14 max-w-[46rem] text-center text-4xl leading-[1.05] font-medium tracking-[-0.04em] text-balance sm:mb-20 sm:text-5xl">
