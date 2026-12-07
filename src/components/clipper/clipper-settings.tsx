@@ -14,6 +14,8 @@ import { ClipperContactForm } from './discord-field'
 
 export type ClipperSettingsData = {
   slug: string
+  /** A participação nesta competição (para saber o lugar na tabela). */
+  participantId: string
   username: string | null
   displayName: string
   avatarUrl: string | null
@@ -96,7 +98,7 @@ export async function clipperSettingsData(slug: string): Promise<ClipperSettings
       : Promise.resolve([null, null] as const),
   ])
   return {
-    slug, username: account?.username ?? null,
+    slug, participantId: participant.id, username: account?.username ?? null,
     displayName: profile?.display_name ?? account?.display_name ?? 'Clipper',
     avatarUrl: profile?.avatar_url ?? social?.avatar_url ?? null,
     discord: profile?.discord ?? null,

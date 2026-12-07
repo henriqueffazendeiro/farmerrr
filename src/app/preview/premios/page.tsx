@@ -43,7 +43,7 @@ export default async function PrizeDuePreviewPage({ searchParams }: { searchPara
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={demoCreator()} clippers={clippers} rewards={rewards}
     totals={totals}
     clipperSettings={como === 'clipper' ? <ClipperSettingsView preview data={{
-      slug: leaderboard.slug, username: 'clipsdoluis', displayName: 'Clips do Luís', avatarUrl: clippers[0]?.avatarUrl ?? null,
+      slug: leaderboard.slug, participantId: clippers[0]?.participantId ?? 'preview', username: 'clipsdoluis', displayName: 'Clips do Luís', avatarUrl: clippers[0]?.avatarUrl ?? null,
       discord: 'clipsdoluis', email: 'luis@exemplo.com', needsReauth: false, banned: null,
       prizes: [demoPrize('outubro', {}),
         demoPrize('setembro', { title: 'Prémios de Setembro', position: 2, amount_cents: 23690, fee_cents: 1310, status: 'paid' }),

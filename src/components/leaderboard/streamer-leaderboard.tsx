@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { LivesView } from '@/components/lives/LivesView'
 import type { Live } from '@/components/lives/scale'
 import type { LiveClip } from '@/components/lives/live-clips'
-import { BookOpen, Clock, House, Eye, Film, Gift, Heart, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, BookOpen, Clock, House, Eye, Film, Gift, Heart, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { DuePrize } from '@/lib/prizes/model'
 import { PrizeDueBanner } from '@/components/prizes/prize-due'
 import { automaticAllowed, feePercent, placeShare } from '@/lib/prizes/fees'
@@ -69,6 +69,10 @@ type Props = {
   sandbox?: boolean
   /** Sessão iniciada: só assim aparecem os ícones do cabeçalho e a barra de baixo do telemóvel. */
   signedIn?: boolean
+  /** Símbolo de verificado à frente do nome: membros (e a página de demonstração). */
+  verified?: boolean
+  /** O clipper com sessão nesta competição (para a página Ganhos mostrar o lugar dele). */
+  clipperParticipantId?: string
   /** Dentro da janela de exemplo da página inicial (?embed=1): sem a barra de baixo do telemóvel. */
   embedded?: boolean
   /** Painel "Pagos" do streamer (prémios já pagos ou entregues). */
@@ -206,7 +210,7 @@ function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => voi
   </div>
 }
 
-export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, paidContent, earningsContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false }: Props) {
+export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, paidContent, earningsContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false, clipperParticipantId, verified = false }: Props) {
   // ?embed=1 só vem na primeira visita; ao trocar de separador sai do endereço, por isso confirma-se também se está dentro de uma janela (iframe).
   const [embedded, setEmbedded] = useState(embeddedFromUrl)
   useLayoutEffect(() => { if (window.self !== window.top) setEmbedded(true) }, [])
@@ -236,20 +240,20 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   if (simulatedPrize) simulatedPrize.amountCents = simulatedPrize.winners.reduce((sum, w) => sum + w.amountCents, 0)
   const nextPrize = simulatedEnd ? prizeNext ?? simulatedPrize : prizeNext
   const shownPrize = prizeDue ?? (endedClock != null && endedClock === clockFor ? nextPrize : null)
-  const [settingsOpen, setSettingsOpen] = useState(openSettingsFirst)
-  // O aviso fica nas definições; o endereço deixa de o ter (atualizar a página não volta a abri-las).
+  // De volta com um aviso para as definições: abre a página das Definições; o endereço deixa de ter o ?premios.
   useEffect(() => {
     if (!openSettingsFirst) return
     const url = new URL(window.location.href)
     url.searchParams.delete('premios')
+    url.searchParams.set('pagina', isOwner ? 'definicoes' : 'conta')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
-  }, [openSettingsFirst])
-  const [moneyOpen, setMoneyOpen] = useState(openEarningsFirst)
-  // O aviso dos ganhos fica no painel; o endereço deixa de o ter.
+  }, [openSettingsFirst, isOwner])
+  // De volta de uma ação nos prémios: abre a página Ganhos (com o aviso); o endereço deixa de ter o ?premios.
   useEffect(() => {
     if (!openEarningsFirst) return
     const url = new URL(window.location.href)
     url.searchParams.delete('premios')
+    url.searchParams.set('pagina', 'ganhos')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }, [openEarningsFirst])
   // Demonstração: a imagem/vídeo do "Como funciona" fica só neste ecrã (sobrevive a fechar e abrir a janela).
@@ -264,11 +268,22 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   // Ordenação e período são lidos do URL no cliente. Como todos os períodos vêm
   // carregados do servidor, trocar de separador é instantâneo (sem pedidos à rede).
   const searchParams = useSearchParams()
-  // Regras são uma página (o corpo muda, o cabeçalho fica): ?pagina=regras, sem sair da página nem voltar ao servidor.
-  const view: 'home' | 'rules' = searchParams.get('pagina') === 'regras' ? 'rules' : 'home'
-  const showView = (next: 'home' | 'rules') => {
+  // Regras e Ganhos/Pagos são páginas (o corpo muda, o cabeçalho fica): ?pagina=regras|ganhos|pagos,
+  // sem sair da página nem voltar ao servidor.
+  const moneyContent = isOwner ? paidContent : clipperSettings != null ? earningsContent : undefined
+  const moneyPage = isOwner ? 'pagos' : 'ganhos'
+  const pageParam = searchParams.get('pagina')
+  // Definições (streamer) e Conta (clipper) também são páginas: ?pagina=definicoes|conta.
+  const settingsPage = isOwner ? 'definicoes' : 'conta'
+  const hasSettings = isOwner ? settingsContent != null || sandbox : clipperSettings != null
+  const view: 'home' | 'rules' | 'money' | 'settings' = pageParam === 'regras' ? 'rules'
+    : (pageParam === settingsPage || (openSettingsFirst && pageParam == null)) && hasSettings ? 'settings'
+    : (pageParam === moneyPage || (openEarningsFirst && pageParam == null && !isOwner)) && moneyContent != null ? 'money' : 'home'
+  const showView = (next: 'home' | 'rules' | 'money' | 'settings') => {
     const url = new URL(window.location.href)
     if (next === 'rules') url.searchParams.set('pagina', 'regras')
+    else if (next === 'money') url.searchParams.set('pagina', moneyPage)
+    else if (next === 'settings') url.searchParams.set('pagina', settingsPage)
     else url.searchParams.delete('pagina')
     if (url.href !== window.location.href) window.history.pushState(null, '', url.pathname + url.search)
     window.scrollTo({ top: 0, behavior: next === view ? 'smooth' : 'instant' })
@@ -340,16 +355,25 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const canJoin = isActive && !isOwner && !isClipper
   const prefetchClipper = (row: ClipperRow) => () => { loadClipperDetails(lb.slug, row.participantId, periodKey).catch(() => {}) }
 
-  const moneyContent = isOwner ? paidContent : isClipper ? earningsContent : undefined
   // Da esquerda para a direita: Pagos/Ganhos, Regras, Definições/Conta e a casa (a primeira, encostada à direita).
   const headerTabs: { key: string; label: string; icon: LucideIcon; onClick: () => void; panel?: boolean }[] = [
-    ...(moneyContent != null ? [{ key: 'money', label: isOwner ? 'Pagos' : 'Ganhos', icon: Wallet, onClick: () => setMoneyOpen(true), panel: true }] : []),
+    ...(moneyContent != null ? [{ key: 'money', label: isOwner ? 'Pagos' : 'Ganhos', icon: Wallet, onClick: () => showView('money') }] : []),
     { key: 'rules', label: 'Regras', icon: BookOpen, onClick: () => showView('rules') },
-    ...(isOwner || isClipper ? [{ key: 'settings', label: isOwner ? 'Definições' : 'Conta', icon: isOwner ? Settings : UserRound, onClick: () => setSettingsOpen(true), panel: true }] : []),
+    ...(isOwner || isClipper ? [{ key: 'settings', label: isOwner ? 'Definições' : 'Conta', icon: isOwner ? Settings : UserRound, onClick: () => showView('settings') }] : []),
     { key: 'home', label: 'Início', icon: House, onClick: () => showView('home') },
   ]
+  // Página Ganhos/Pagos: a tabela do mês atual (sempre por views), para o "em andamento".
+  const monthRows = [...(datasets?.[currentPeriod]?.clippers ?? serverClippers)].filter(row => !demoBanned.has(row.participantId))
+    .sort((a, b) => b.totalViews - a.totalViews || tieBreak(a, b))
+  const prizedPlaces = rewards.filter(r => r.amount_cents != null || r.amount_hidden || r.label).sort((a, b) => a.position - b.position)
+  const lastPrizedPlace = prizedPlaces.reduce((max, r) => Math.max(max, r.position), 0)
+  const prizeCurrency = rewards.find(r => r.amount_cents != null)?.currency ?? 'EUR'
+  const myIndex = clipperParticipantId ? monthRows.findIndex(row => row.participantId === clipperParticipantId) : -1
+  const myRow = myIndex >= 0 ? monthRows[myIndex] : undefined
+  const myPosition = myIndex + 1
+  const myReward = myRow ? rewards.find(r => r.position === myPosition && (r.amount_cents != null || r.amount_hidden || r.label)) : undefined
   const bottomTabs = headerTabs.map(tab => ({ ...tab, short: tab.label }))
-  const activeHeaderTab = settingsOpen && (isOwner || isClipper) ? 'settings' : moneyOpen && moneyContent != null ? 'money' : view
+  const activeHeaderTab = view
 
   return <div className={styles.page} data-product-page data-embedded={embedded || !signedIn || undefined}>
     {!demo && <AutoRefresh seconds={60} />}
@@ -357,8 +381,10 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <div className={styles.identity}>
-          <Link href={`/${lb.slug}`} aria-label={name} className="inline-flex shrink-0">
+          {/* Membros (adesão anual): selo de verificado no canto superior direito da foto, que fica recortada à volta dele. */}
+          <Link href={`/${lb.slug}`} aria-label={name} className={`inline-flex shrink-0 ${verified ? styles.avatarVerified : ''}`}>
             <Portrait src={avatar} name={name} />
+            {verified && <BadgeCheck strokeWidth={2.25} className={styles.verified} aria-label="Membro verificado" role="img" />}
           </Link>
           <div>
             <Link href={`/${lb.slug}`}><strong>{name}</strong></Link>
@@ -418,6 +444,39 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           initial={sandbox && demoHowMedia !== undefined ? demoHowMedia : lb.how_media_url ? { url: lb.how_media_url, kind: lb.how_media_type === 'video' ? 'video' : 'image' } : null}
           editable={isOwner && (sandbox || (!demo && 'how_media_url' in lb))} sandbox={sandbox} onChange={sandbox ? setDemoHowMedia : undefined} />
         <p className={styles.rulesWarning}>Views compradas, clips copiados de outras pessoas ou vídeos que não são sobre {name} levam à desqualificação.</p>
+      </section> : view === 'settings' ? <section className={`${styles.rulesPage} ${styles.settingsPage}`} aria-labelledby="settings-title">
+        <h2 id="settings-title" className={styles.rulesTitle}>{isOwner ? 'Definições' : 'Conta'}</h2>
+        {/* Depois de "Terminar sessão" já não há definições: a página volta ao início sozinha. */}
+        {isOwner ? sandbox ? <DemoSandbox leaderboard={lb} rewards={rewards} avatar={avatar} onSave={edits => setDemoEdits(current => ({ ...current, ...edits }))}>{settingsContent}</DemoSandbox> : settingsContent : clipperSettings}
+      </section> : view === 'money' ? <section className={styles.rulesPage} aria-labelledby="money-title">
+        <h2 id="money-title" className={styles.rulesTitle}>{isOwner ? 'Pagos' : 'Ganhos'}</h2>
+        <h3 className={styles.moneyHeading}>Em andamento · {periodLabel(currentPeriod)}</h3>
+        {isOwner ? <div className={styles.moneyCard}>
+          {prizedPlaces.length === 0 ? <p className={styles.moneyMuted}>Ainda não definiste prémios para este mês.</p> : <>
+            <p className={styles.moneyMuted}>Se o mês acabasse agora, pagavas</p>
+            <strong className={styles.moneyBig}>{money(rewardPool, prizeCurrency)}</strong>
+            <ul className={styles.moneyList}>{prizedPlaces.map(reward => {
+              const holder = monthRows[reward.position - 1]
+              return <li key={reward.position}><span>{reward.position}.º · {holder?.displayName ?? 'Lugar por ocupar'}</span>
+                <span>{reward.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward.label ?? '—'}</span></li>
+            })}</ul>
+          </>}
+        </div> : <div className={styles.moneyCard}>
+          {!myRow ? <p className={styles.moneyMuted}>Ainda não tens clips contados este mês. Publica um clip para entrares na tabela.</p> : <>
+            <p className={styles.moneyMuted}>Estás em</p>
+            <strong className={styles.moneyBig}>{myPosition}.º lugar</strong>
+            <p className={styles.moneyMuted}>{compactNumber(myRow.totalViews)} views este mês</p>
+            {myReward ? (myReward.amount_hidden || lb.blur_rewards
+              ? <p className={styles.moneyLine}>Estás num lugar com prémio. O valor é revelado no fim do mês.</p>
+              : myReward.amount_cents != null
+                ? <p className={styles.moneyLine}>Se o mês acabasse agora, ganhavas <b>{money(myReward.amount_cents, myReward.currency ?? 'EUR')}</b>
+                  {automaticAllowed(rewardPool, cashPrizes) && <> · recebes pelo menos <b>{money(placeShare(myReward.amount_cents, netPercent).netCents, myReward.currency ?? 'EUR')}</b></>}.</p>
+                : <p className={styles.moneyLine}>Se o mês acabasse agora, ganhavas <b>{myReward.label}</b>.</p>)
+              : lastPrizedPlace > 0 && <p className={styles.moneyLine}>Faltam <b>{compactNumber(Math.max(0, (monthRows[lastPrizedPlace - 1]?.totalViews ?? 0) - myRow.totalViews + 1))} views</b> para o {lastPrizedPlace}.º lugar, o último com prémio.</p>}
+          </>}
+        </div>}
+        <h3 className={styles.moneyHeading}>Histórico</h3>
+        {moneyContent}
       </section> : <>
         {isOwner && shownPrize ? <section className={summary.timerSection} aria-label="Entregar prémios">
           {/* Período fechado no servidor e por entregar: o painel abre e não se fecha até o streamer escolher uma opção. */}
@@ -521,13 +580,10 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
       </footer>
     </main>
 
-    {moneyOpen && (isOwner ? paidContent : earningsContent) != null && <SettingsDrawer title={isOwner ? 'Pagos' : 'Ganhos'} closeLabel={isOwner ? 'Fechar pagos' : 'Fechar ganhos'} onClose={() => setMoneyOpen(false)}>{isOwner ? paidContent : earningsContent}</SettingsDrawer>}
     {insightsOpen && isOwner && <InsightsDrawer key={insightsPeriod} slug={lb.slug} periodKey={insightsPeriod} onClose={() => setInsightsOpen(false)} />}
     {selectedClipper && <ClipperDialog key={`${selectedClipper.participantId}-${periodKey}`} clipper={selectedClipper} slug={lb.slug} periodKey={periodKey} onClose={() => setSelectedClipper(null)}
       onBan={isOwner && (!demo || sandbox) ? () => { setBanTarget(selectedClipper); setSelectedClipper(null) } : undefined} />}
     {banTarget && <BanClipperDialog key={banTarget.participantId} leaderboardId={lb.id} participantId={banTarget.participantId} name={banTarget.displayName} onClose={() => setBanTarget(null)}
       onConfirm={sandbox ? () => setDemoBanned(current => new Set(current).add(banTarget.participantId)) : undefined} />}
-    {/* Depois de "Terminar sessão" já não há definições: o painel fecha sozinho. */}
-    {settingsOpen && (isOwner || isClipper) && <SettingsDrawer {...(isOwner ? {} : { title: 'Conta', closeLabel: 'Fechar conta' })} onClose={() => setSettingsOpen(false)}>{isOwner ? sandbox ? <DemoSandbox leaderboard={lb} rewards={rewards} avatar={avatar} onSave={edits => setDemoEdits(current => ({ ...current, ...edits }))}>{settingsContent}</DemoSandbox> : settingsContent : clipperSettings}</SettingsDrawer>}
   </div>
 }

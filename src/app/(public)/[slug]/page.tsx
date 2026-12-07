@@ -141,7 +141,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member}
     isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={currentPeriodEnd(leaderboard)}
     clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} showPrizes={false} /> : undefined}
-    embedded={embed === '1'} signedIn={signedIn}
+    embedded={embed === '1'} signedIn={signedIn} verified={member || sandbox} clipperParticipantId={clipperData?.participantId}
     paidContent={isOwner ? <StreamerPaidView months={paidMonths} /> : undefined}
     earningsContent={clipperEarnings} earningsOpen={clipperEarnings != null && clipperNotice != null}
     settingsOpen={isOwner && ownerNotice != null}

@@ -110,6 +110,23 @@
 .rulesPage { margin: 48px 0 0; }
 .rulesTitle { margin: 0 0 32px; color: var(--color-fg); font-size: 32px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
 @media (max-width: 700px) { .rulesPage { margin-top: 32px; } .rulesTitle { font-size: 26px; margin-bottom: 24px; } }
+/* Página Definições/Conta: espaço em baixo para a barra fixa "Guardar alterações" (que no telemóvel fica acima da barra de baixo). */
+.settingsPage { padding-bottom: 112px; }
+@media (max-width: 700px) {
+  .page:not([data-embedded]) .settingsPage footer { bottom: calc(66px + env(safe-area-inset-bottom)); }
+}
+
+/* Página Ganhos/Pagos. */
+.moneyHeading { margin: 32px 0 12px; color: var(--color-fg-muted); font-size: 13px; font-weight: 600; }
+.rulesTitle + .moneyHeading { margin-top: 0; }
+.moneyCard { padding: 20px; border-radius: var(--radius-ui); background: #141417; }
+.moneyBig { display: block; margin: 4px 0; color: #fff; font-size: 34px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.moneyMuted { margin: 0; color: var(--color-fg-muted); font-size: 13px; }
+.moneyLine { margin: 14px 0 0; color: #d4d4db; font-size: 14px; line-height: 1.5; }
+.moneyLine b { color: #fff; }
+.moneyList { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid #242427; }
+.moneyList li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1d1d20; font-size: 14px; }
+.moneyList li span:last-child { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rulesSteps { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .rulesSteps strong { display: block; color: var(--color-fg); font-size: 15px; line-height: 1.4; }
 .rulesSteps p { margin: 2px 0 0; color: var(--color-fg-muted); font-size: 14px; line-height: 1.6; }
@@ -154,3 +171,19 @@
     border: 0; background: transparent; color: #8e8e96; font-size: 10px; font-weight: 500; white-space: nowrap; }
   .bottomTab[aria-current] { color: #fff; }
 }
+
+/* O © fica sempre no fundo: nas páginas curtas (Regras, Ganhos/Pagos) desce até ao fim do ecrã. */
+.page { display: flex; flex-direction: column; }
+.main { display: flex; width: 100%; flex: 1; flex-direction: column; }
+.siteFooter { margin-top: auto; padding-top: 48px; }
+@media (max-width: 700px) { .siteFooter { padding-top: 36px; } }
+
+/* Símbolo de verificado (membros): selo laranja da marca com o visto escuro. */
+/* O selo é desenhado a 15px (o desenho que ficou certo) e ampliado um pouco com scale, para não mudar de aspeto. */
+.avatarVerified { position: relative; --badge: 15px; --badge-scale: 1.08; --badge-gap: 2.1px; --badge-at: 4px; }
+/* A foto fica recortada em círculo à volta do selo, com um pouco do fundo à vista. O selo fica um pouco para dentro do canto. */
+.avatarVerified .portrait {
+  -webkit-mask: radial-gradient(circle calc(var(--badge) / 2 + var(--badge-gap)) at calc(100% - var(--badge-at)) var(--badge-at), transparent 97%, #000 100%);
+  mask: radial-gradient(circle calc(var(--badge) / 2 + var(--badge-gap)) at calc(100% - var(--badge-at)) var(--badge-at), transparent 97%, #000 100%);
+}
+.verified { position: absolute; top: calc(var(--badge-at) - var(--badge) / 2); right: calc(var(--badge-at) - var(--badge) / 2); width: var(--badge); height: var(--badge); fill: var(--color-accent); color: var(--color-canvas); transform: scale(var(--badge-scale)); }
