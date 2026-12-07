@@ -48,7 +48,7 @@ const SIDE_FADE = { background: 'linear-gradient(to bottom, rgb(255 255 255 / 0.
 export function SiteFooter() {
   return (
     // Continua a moldura do corpo: mesma largura, linhas laterais e o mesmo separador (com as cruzes) em cima.
-    <footer className="relative mx-auto mt-24 overflow-clip border-t border-white/10 bg-canvas pt-16 [overflow-clip-margin:5px] sm:w-[min(1100px,calc(100%-3rem))] sm:pt-20">
+    <footer className="relative mx-auto mt-24 w-full overflow-clip border-t border-white/10 bg-canvas pt-16 [overflow-clip-margin:5px] sm:w-[min(1100px,calc(100%-3rem))] sm:pt-20">
       {/* Linhas laterais que se desvanecem no fim (o inverso do início das linhas do corpo). */}
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-px max-sm:hidden" style={SIDE_FADE} />
       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-px max-sm:hidden" style={SIDE_FADE} />

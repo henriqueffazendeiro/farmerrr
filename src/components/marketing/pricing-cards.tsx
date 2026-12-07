@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, type PointerEvent } from 'react'
+import { useRef, type PointerEvent, type TouchEvent } from 'react'
 import { BadgePercent, Clapperboard, Link2, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import styles from './pricing-cards.module.css'
@@ -32,18 +32,28 @@ const PERK_ITEMS = PERKS.map(({ label, icon: Icon, color }) => ({
 function MemberCard() {
   const tiltRef = useRef<HTMLDivElement>(null)
 
-  // O rato é seguido em toda a área à volta do cartão, não só por cima dele.
-  function onMove(event: PointerEvent<HTMLDivElement>) {
+  // Inclina o cartão para o ponto (x, y) dentro da área à volta dele, não só por cima.
+  function tiltTo(area: HTMLElement, x: number, y: number) {
     const tilt = tiltRef.current
-    if (event.pointerType !== 'mouse' || !tilt) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-    const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height))
+    if (!tilt) return
+    const rect = area.getBoundingClientRect()
+    const px = Math.min(1, Math.max(0, (x - rect.left) / rect.width))
+    const py = Math.min(1, Math.max(0, (y - rect.top) / rect.height))
     tilt.style.setProperty('--rx', `${((0.5 - py) * 22).toFixed(2)}deg`)
     tilt.style.setProperty('--ry', `${((px - 0.5) * 30).toFixed(2)}deg`)
     tilt.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`)
     tilt.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`)
     tilt.dataset.live = ''
+  }
+
+  function onMove(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'mouse') tiltTo(event.currentTarget, event.clientX, event.clientY)
+  }
+
+  // No telemóvel o cartão segue o dedo; ao largar volta à posição inicial. O scroll da página continua a funcionar.
+  function onTouch(event: TouchEvent<HTMLDivElement>) {
+    const touch = event.touches[0]
+    if (touch) tiltTo(event.currentTarget, touch.clientX, touch.clientY)
   }
 
   function onLeave() {
@@ -54,7 +64,7 @@ function MemberCard() {
   }
 
   return (
-    <div className={cn(styles.stage, 'min-w-0 px-2 py-8 sm:px-8 lg:py-16')} onPointerMove={onMove} onPointerLeave={onLeave}>
+    <div className={cn(styles.stage, 'min-w-0 px-2 py-8 sm:px-8 lg:py-16')} onPointerMove={onMove} onPointerLeave={(event) => event.pointerType === 'mouse' && onLeave()} onTouchStart={onTouch} onTouchMove={onTouch} onTouchEnd={onLeave} onTouchCancel={onLeave}>
       <div ref={tiltRef} className={cn(styles.tilt, 'flex w-full justify-center')}>
         <div className={cn(styles.steel, styles.sheen, 'relative flex aspect-[1.586] w-full max-w-[27rem] flex-col overflow-hidden rounded-[22px] p-5 text-left [container-type:inline-size] sm:p-7')}>
           <span className={styles.glare} />
