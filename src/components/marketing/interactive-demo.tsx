@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import localFont from 'next/font/local'
 import { LockKeyhole, Maximize2, Minimize2, Play, RotateCw, X } from 'lucide-react'
 import { Container } from '@/components/ui/container'
+import device from './device-frame.module.css'
 
 const annotationFont = localFont({
   src: '../../../public/fonts/fuzzy-bubbles/FuzzyBubbles-Regular.ttf',
@@ -96,7 +97,9 @@ export function InteractiveDemo() {
           </span>
         </div>
 
-        <div ref={frame} className={`overflow-hidden border border-line ${fallbackExpanded ? 'fixed inset-0 z-[100]' : ''} ${expanded ? 'flex h-dvh w-screen flex-col bg-canvas' : 'relative rounded-xl bg-surface/50'}`}>
+        {/* Moldura de monitor à volta da janela (só quando não está em ecrã inteiro). */}
+        <div className={expanded ? undefined : device.device}>
+        <div ref={frame} className={`overflow-hidden border border-line ${fallbackExpanded ? 'fixed inset-0 z-[100]' : ''} ${expanded ? 'flex h-dvh w-screen flex-col bg-canvas' : `relative rounded-xl bg-surface/50 ${device.screen}`}`}>
           <div className="hidden shrink-0 grid-cols-[42px_minmax(0,1fr)_42px] items-center gap-3 border-b border-line/70 bg-surface-2/60 px-4 py-2.5 sm:grid">
             <span aria-hidden className="flex gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
@@ -155,6 +158,7 @@ export function InteractiveDemo() {
             </div>
             <div aria-hidden="true" className="mx-auto mt-3 h-1 w-24 rounded-full bg-white/70" />
           </div>
+        </div>
         </div>
         <div className={`${annotationFont.className} relative mt-3 mr-12 ml-auto w-fit text-center text-sm leading-relaxed text-fg-muted`}>
           <svg aria-hidden="true" viewBox="0 0 40 48" fill="none" className="absolute -top-6 -right-9 h-10 w-8 -scale-x-100 text-fg-muted">

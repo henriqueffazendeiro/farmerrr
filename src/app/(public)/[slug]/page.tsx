@@ -11,8 +11,7 @@ import { getCurrentUser } from '@/lib/supabase/server'
 import { SettingsContent } from '@/components/dashboard/settings-content'
 import { joinFormProps } from '@/components/leaderboard/join-content'
 import { PageReady } from '@/components/dashboard/page-ready'
-import { creatorHasAccess } from '@/lib/billing/stripe'
-import { OwnerPausedOverlay, PausedPage } from '@/components/billing/paused'
+import { creatorIsMember } from '@/lib/billing/stripe'
 import { duePrize, upcomingPrize } from '@/lib/prizes/payments'
 import { ClipperSettingsView, clipperSettingsData } from '@/components/clipper/clipper-settings'
 import { prizeNotices } from '@/components/prizes/clipper-prizes'
@@ -82,18 +81,17 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
       const wall = new Set(lists.flatMap(list => list.slice(0, 60)).map(video => video.id))
       return { wall: all.filter(video => wall.has(video.id)), all }
     })
-  const accessPromise = demo || sandbox ? Promise.resolve(true) : creatorHasAccess(leaderboard.creator_id)
-  const [creator, datasets, rewards, storedLives, settingsContent, videos, access, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
+  // Membro: sem a taxa do farmerrr (muda o valor que cada lugar recebe).
+  const memberPromise = demo || sandbox ? Promise.resolve(false) : creatorIsMember(leaderboard.creator_id)
+  const [creator, datasets, rewards, storedLives, settingsContent, videos, member, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
     creatorPromise, datasetsPromise, getRewards(leaderboard),
     demo ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone),
-    settingsPromise, videosPromise, accessPromise, prizePromise, clipperPromise,
+    settingsPromise, videosPromise, memberPromise, prizePromise, clipperPromise,
     demo ? Promise.resolve(null) : getCreatorPlatform(leaderboard.creator_id),
   ])
   // Demo: lives inventadas nos últimos dias, para a página nunca parecer parada.
   const baseLives = sandbox ? withSandboxLives(storedLives, leaderboard.timezone || 'Europe/Lisbon') : storedLives
   const isOwner = sandbox || settingsContent !== undefined
-  // Sem subscrição ativa: os visitantes veem "em pausa"; o dono vê a página com um aviso.
-  if (!access && !isOwner) return <PausedPage name={leaderboard.name} />
   const { clippers, totals } = datasets[periodKey]
   const avatars = new Map(Object.values(datasets).flatMap(set => set.clippers).map(row => [row.participantId, row.avatarUrl]))
   const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: leaderboard.timezone || 'Europe/Lisbon' })
@@ -129,7 +127,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   // Clipper banido: só vê o pop-up "Banido" (não se fecha), sem a Conta nem os outros pop-ups.
   const banned = clipperData?.banned ?? null
   const showPrizeReady = !banned && availableCents > 0 && !premios && entrou !== '1'
-  return <>{!access && <OwnerPausedOverlay slug={leaderboard.slug} />}<StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)}
+  return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member}
     isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={currentPeriodEnd(leaderboard)}
     clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} premios={clipperNotice} /> : undefined}
     settingsOpen={(!banned && clipperNotice != null) || (isOwner && ownerNotice != null)}

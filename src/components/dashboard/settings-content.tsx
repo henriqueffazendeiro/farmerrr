@@ -13,6 +13,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { signOutAction } from '@/lib/auth/actions'
 import { openBillingPortal } from '@/lib/billing/actions'
+import { isMember } from '@/lib/billing/stripe'
+import { ButtonLink } from '@/components/ui/button'
 import { streamerPrizeNotices } from '@/components/prizes/streamer-prizes'
 
 /** Página de demonstração (sem dono): a competição e o creator lidos diretamente, sem conta. */
@@ -29,8 +31,9 @@ export async function SettingsContent({ id, streams, premios, demo = false }: { 
   if (!leaderboard) notFound()
   if (!creator) redirect('/dashboard/inicio')
 
-  const [rewards, account] = await Promise.all([
+  const [rewards, member, account] = await Promise.all([
     getRewards(id),
+    demo || !creator.owner_id ? false : isMember(creator.owner_id),
     StreamConnections({ creatorId: creator.id, notice: streams }).then(children => AccountSettings({ children, demo: demo ? creator : undefined })),
   ])
 
@@ -56,7 +59,9 @@ export async function SettingsContent({ id, streams, premios, demo = false }: { 
       <section key="conta" aria-labelledby="conta-title" className="mt-6 pt-6">
         <h3 id="conta-title" className="mb-1.5 text-xs text-fg-muted">Conta</h3>
         <div className="grid grid-cols-2 gap-2">
-          <form action={openBillingPortal}><Button type="submit" variant="secondary" className="w-full border-0">Gerir subscrição</Button></form>
+          {/* Membros: portal do Stripe. Os restantes: tornar-se membro (plano anual, sem a taxa do farmerrr). */}
+          {member ? <form action={openBillingPortal}><Button type="submit" variant="secondary" className="w-full border-0">Gerir subscrição</Button></form>
+            : <ButtonLink href="/dashboard/subscricao" variant="secondary" className="w-full border-0">Tornar-me membro</ButtonLink>}
           <form action={signOutAction}><Button type="submit" variant="danger" className="w-full border-0 bg-danger/10 hover:bg-danger/20">Terminar sessão</Button></form>
         </div>
       </section>

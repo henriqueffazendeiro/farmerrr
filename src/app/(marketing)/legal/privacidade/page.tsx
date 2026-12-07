@@ -100,7 +100,7 @@ const sections: LegalSection[] = [
         ['Microsoft (Clarity)', 'Mapas de cliques e gravações anónimas da navegação (sem cookies)'],
         ['Google', 'Login com Google e API do YouTube'],
         ['TikTok, Twitch, Kick', 'Dados das contas e canais ligados'],
-        ['Prestador de pagamentos', 'Processamento de subscrições'],
+        ['Prestador de pagamentos', 'Processamento da adesão de membro, dos prémios e das taxas'],
       ]} />
       <p>Os dados podem ser comunicados às autoridades quando exigido por lei.</p>
     </>,

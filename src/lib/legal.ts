@@ -4,5 +4,5 @@ export const LEGAL = {
   supportEmail: 'farmerrr.support@gmail.com',
   privacyEmail: 'farmerrr.support@gmail.com',
   /** Data mostrada como "Última atualização" nos dois documentos. */
-  updatedAt: '19 de novembro de 2026',
+  updatedAt: '7 de dezembro de 2026',
 } as const

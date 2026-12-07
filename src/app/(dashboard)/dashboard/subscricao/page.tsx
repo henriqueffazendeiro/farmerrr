@@ -12,9 +12,9 @@ import { checkoutUrl } from '@/lib/billing/checkout'
 export const metadata: Metadata = { title: 'Subscrição', robots: { index: false, follow: false } }
 
 /**
- * Encaminhamento da subscrição (já não há página de planos):
- * - acesso de cortesia → aviso "Acesso gratuito";  - subscrição paga → portal do Stripe;
- * - sem subscrição → Checkout do Stripe (ou o assistente, se ainda não houver página).
+ * Encaminhamento da adesão de membro (a plataforma é gratuita; ser membro tira a taxa do farmerrr sobre os prémios):
+ * - acesso de cortesia → aviso "Membro";  - adesão paga → portal do Stripe;
+ * - sem adesão → Checkout do Stripe (plano anual).
  */
 export default async function SubscriptionPage() {
   const user = await getCurrentUser()
@@ -28,13 +28,12 @@ export default async function SubscriptionPage() {
     </Link>
     <div className="flex flex-wrap items-center gap-3 rounded-xs border border-line bg-surface/60 p-6">
       <CircleCheck className="h-5 w-5 text-accent" aria-hidden="true" />
-      <span className="font-medium">Acesso gratuito</span>
-      <span className="text-sm text-fg-muted">A tua página está sempre ativa, sem pagamentos.</span>
+      <span className="font-medium">Membro</span>
+      <span className="text-sm text-fg-muted">Acesso de membro gratuito: não pagas a taxa do farmerrr sobre os prémios.</span>
     </div>
   </Container>
   if (active && subscription?.stripe_subscription_id) await openBillingPortal()
-  if (!leaderboard) redirect('/dashboard/novo')
-  if (active || !billingConfigured()) redirect(`/${leaderboard.slug}`)
-  const page = `/${leaderboard.slug}`
-  redirect(await checkoutUrl({ userId: user.id, email: user.email, plan: 'monthly', next: page, cancel: page }))
+  const page = leaderboard ? `/${leaderboard.slug}` : '/dashboard'
+  if (active || !billingConfigured()) redirect(page)
+  redirect(await checkoutUrl({ userId: user.id, email: user.email, next: page, cancel: page }))
 }

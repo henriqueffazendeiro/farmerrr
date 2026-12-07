@@ -17,12 +17,55 @@ function load(relative, mocks = {}) {
   return mod.exports;
 }
 
-const model = load('src/lib/prizes/model.ts', { '@/lib/period': { ALL_TIME: 'all' } });
+const fees = load('src/lib/prizes/fees.ts');
+const model = load('src/lib/prizes/model.ts', { '@/lib/period': { ALL_TIME: 'all' }, './fees': fees });
 
-test('Platform keeps 5% of each prize; the clipper gets the rest', () => {
-  assert.equal(model.feeFor(30000), 1500);
-  assert.equal(model.netOf(30000), 28500);
-  assert.equal(model.feeFor(999) + model.netOf(999), 999);
+test('Fee percentage matches the reference values', () => {
+  for (const [euros, percent] of [[100, 12], [300, 5.2], [500, 4.8], [1000, 4.3], [2000, 3.1], [5000, 2.3]]) {
+    assert.equal(fees.feePercent(euros * 100), percent, `${euros} €`);
+  }
+});
+
+test('The farmerrr target T goes 10 € → 15 € → 25 € linearly', () => {
+  assert.equal(fees.targetCents(10000), 1000);
+  assert.equal(fees.targetCents(30000), 1000);
+  assert.equal(fees.targetCents(40000), 1250);
+  assert.equal(fees.targetCents(50000), 1500);
+  assert.equal(fees.targetCents(75000), 2000);
+  assert.equal(fees.targetCents(100000), 2500);
+  assert.equal(fees.targetCents(500000), 2500);
+});
+
+test('Automatic payment: fee and 2,10 € per winner come out of each prize', () => {
+  // Prémio total de 300 € (5,2%): 1.º 200 €, 2.º 100 €.
+  const { percent, places } = fees.prizeBreakdown(30000, [20000, 10000]);
+  assert.equal(percent, 5.2);
+  assert.deepEqual(places[0], { prizeCents: 20000, feeCents: 1040, stripeCents: 210, netCents: 18750 });
+  assert.deepEqual(places[1], { prizeCents: 10000, feeCents: 520, stripeCents: 210, netCents: 9270 });
+});
+
+test('Members skip the farmerrr part but still pay Stripe costs', () => {
+  assert.equal(fees.feePercent(10000, { member: true }), 2);
+  const { places } = fees.prizeBreakdown(10000, [10000], { member: true });
+  assert.deepEqual(places[0], { prizeCents: 10000, feeCents: 200, stripeCents: 210, netCents: 9590 });
+  assert.equal(fees.manualFeeCents(10000, [10000], { member: true }), 0);
+});
+
+test('Manual delivery: the streamer pays the fee the platform would take', () => {
+  assert.equal(fees.manualFeeCents(30000, [20000, 10000]), 1560);
+  assert.equal(fees.manualFeeCents(10000, [10000]), 1200);
+});
+
+test('Prizes: at least 100 € in total and 10 € per paid place', () => {
+  assert.equal(fees.prizeProblem([]), null);
+  assert.equal(fees.prizeProblem([0, 0]), null);
+  assert.equal(fees.prizeProblem([10000]), null);
+  assert.equal(fees.prizeProblem([6000, 3000, 1000]), null);
+  assert.match(fees.prizeProblem([5000, 4000]), /100 €/);
+  assert.match(fees.prizeProblem([9500, 500]), /10 €/);
+  assert.equal(fees.automaticAllowed(10000, [10000]), true);
+  assert.equal(fees.automaticAllowed(9900, [9900]), false);
+  assert.equal(fees.automaticAllowed(10000, [9500, 500]), false);
 });
 
 test('Each prize goes to whoever finished in that position; empty positions are not charged', () => {
@@ -56,4 +99,15 @@ test('Automatic monthly competitions: the counter goes to the 1st of next month 
   const local = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(end));
   assert.equal(local, '01, 00:00');
   assert.equal(period.currentPeriodEnd({ ...lb, status: 'ended' }), null);
+});
+
+test('A new page cannot be created with less than 100 € in prizes or less than 10 € per place', () => {
+  const { onboardingSchema } = load('src/lib/onboarding/schema.ts', {
+    '@/lib/leaderboards/reward-positions': { MAX_REWARD_POSITIONS: 20 }, '@/lib/prizes/fees': fees });
+  const base = { period: 'monthly', startsAt: '2026-12-01T00:00:00Z', endsAt: null, timezone: 'Europe/Lisbon', platform: 'youtube', channel: '@teste' };
+  const ok = rewards => onboardingSchema.safeParse({ ...base, rewards }).success;
+  assert.equal(ok([]), true);
+  assert.equal(ok([{ position: 1, amountCents: 10000 }]), true);
+  assert.equal(ok([{ position: 1, amountCents: 5000 }, { position: 2, amountCents: 4000 }]), false);
+  assert.equal(ok([{ position: 1, amountCents: 9500 }, { position: 2, amountCents: 500 }]), false);
 });

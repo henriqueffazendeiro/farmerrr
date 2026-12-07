@@ -4,16 +4,12 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import type { SubscriptionStatus } from '@/lib/db/types'
 
 /**
- * Subscrição do streamer (plano mensal 25 € / anual 200 €). Os primeiros 14 dias são grátis (uma vez por conta):
- * a faturação começa 14 dias depois (billing_cycle_anchor), com cartão pedido logo no Checkout.
- * Sem STRIPE_SECRET_KEY + preços configurados, a faturação fica desligada e nada é bloqueado.
+ * A plataforma é gratuita. A adesão de membro (plano anual, 200 €/ano) tira a taxa do farmerrr sobre os prémios.
+ * Sem STRIPE_SECRET_KEY + preço anual configurados, não é possível tornar-se membro.
  */
-export const FREE_DAYS = 14
-export type Plan = 'monthly' | 'yearly'
-
 const env = (name: string) => process.env[name]?.trim() || ''
-export const priceFor = (plan: Plan) => env(plan === 'monthly' ? 'STRIPE_PRICE_MONTHLY' : 'STRIPE_PRICE_YEARLY')
-export const billingConfigured = () => Boolean(env('STRIPE_SECRET_KEY') && priceFor('monthly') && priceFor('yearly'))
+export const yearlyPrice = () => env('STRIPE_PRICE_YEARLY')
+export const billingConfigured = () => Boolean(env('STRIPE_SECRET_KEY') && yearlyPrice())
 
 /**
  * O ID guardado não existe nesta conta/modo do Stripe: foi criado com chaves de teste (e agora usamos live),
@@ -52,13 +48,15 @@ export async function getSubscription(profileId: string): Promise<SubscriptionRo
   return data
 }
 
-/** A página deste creator pode estar pública? Sem faturação configurada, sim (desenvolvimento / antes de ligar o Stripe). */
-export async function creatorHasAccess(creatorId: string) {
-  if (!billingConfigured()) return true
-  const db = createAdminClient()
-  const { data: creator } = await db.from('creators').select('owner_id').eq('id', creatorId).maybeSingle()
-  if (!creator?.owner_id) return false
-  return isActive(await getSubscription(creator.owner_id))
+/** É membro (adesão anual ativa, ou acesso de cortesia)? Os membros não pagam a taxa do farmerrr sobre os prémios. */
+export async function isMember(profileId: string) {
+  return isActive(await getSubscription(profileId))
+}
+
+/** O dono deste creator é membro? */
+export async function creatorIsMember(creatorId: string) {
+  const { data: creator } = await createAdminClient().from('creators').select('owner_id').eq('id', creatorId).maybeSingle()
+  return creator?.owner_id ? isMember(creator.owner_id) : false
 }
 
 const statusOf = (status: Stripe.Subscription.Status): SubscriptionStatus =>
@@ -85,7 +83,7 @@ export async function saveSubscription(subscription: Stripe.Subscription) {
   const { error } = await db.from('subscriptions').upsert({
     profile_id: profileId, stripe_customer_id: customerId, stripe_subscription_id: subscription.id,
     status: statusOf(subscription.status),
-    plan: price === priceFor('yearly') ? 'yearly' : price === priceFor('monthly') ? 'monthly' : 'creator',
+    plan: price === yearlyPrice() ? 'yearly' : 'creator',
     trial_ends_at: iso(subscription.trial_end), current_period_end: iso(subscription.current_period_end),
   }, { onConflict: 'profile_id' })
   if (error) throw error

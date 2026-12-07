@@ -9,6 +9,7 @@ import type { LiveClip } from '@/components/lives/live-clips'
 import { Clock, Eye, Film, Gift, Heart, Settings, UserRound, Users } from 'lucide-react'
 import type { DuePrize } from '@/lib/prizes/model'
 import { PrizeDueBanner } from '@/components/prizes/prize-due'
+import { automaticAllowed, feePercent, placeShare } from '@/lib/prizes/fees'
 import type { Creator, Leaderboard, Reward } from '@/lib/db/types'
 import type { ClipperRow } from '@/lib/db/board'
 import { ALL_TIME, periodLabel } from '@/lib/period'
@@ -52,6 +53,8 @@ type Props = {
   lives?: Live[]
   /** Clips reais dos clippers, para o mural por baixo do Absolute Cinema. */
   clips?: LiveClip[]
+  /** O streamer é membro (sem a taxa do farmerrr): muda o valor que cada lugar recebe pelo site. */
+  member?: boolean
   /** Só para o dono: prémios do mês que acabou, por entregar. Ocupa o lugar do contador até serem pagos. */
   prizeDue?: DuePrize | null
   /** Prémios do período a decorrer: aparecem no lugar do contador assim que ele chega a zero. */
@@ -193,7 +196,7 @@ function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => voi
   </div>
 }
 
-export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false }: Props) {
+export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false }: Props) {
   // Demonstração: o que o visitante mudou (nome, foto, prémios) e quem baniu. Só vive nesta página, até sair ou atualizar.
   const [demoEdits, setDemoEdits] = useState<DemoEdits>({})
   const [demoBanned, setDemoBanned] = useState<Set<string>>(() => new Set())
@@ -264,6 +267,16 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const rewardPool = rewards.filter(r => r.amount_cents != null).reduce((sum, r) => sum + (r.amount_cents ?? 0), 0)
   // Quantias ocultas chegam sem valor (amount_hidden): o total também fica por revelar.
   const hiddenPool = rewards.some(r => r.amount_hidden)
+  // "Prémio: X € · Recebes pelo menos Y €": Y é o que o clipper recebe pelo site (taxa e custos do Stripe descontados);
+  // na entrega direta recebe o prémio inteiro. A percentagem vem do prémio total do mês.
+  const cashPrizes = rewards.flatMap(r => r.amount_cents ? [r.amount_cents] : [])
+  const netPercent = feePercent(rewardPool, { member })
+  const prizeHint = (reward?: Reward) => {
+    if (reward?.amount_cents == null || hiddenPool || lb.blur_rewards) return undefined
+    const prize = `Prémio: ${money(reward.amount_cents, reward.currency ?? 'EUR')}`
+    if (!automaticAllowed(rewardPool, cashPrizes)) return prize
+    return `${prize} · Recebes pelo menos ${money(placeShare(reward.amount_cents, netPercent).netCents, reward.currency ?? 'EUR')}`
+  }
   const podiumHeadline = rewardPool > 0 || hiddenPool
     ? <><PrizeAmount blur={lb.blur_rewards || hiddenPool}>{money(rewardPool, rewards.find(r => r.amount_cents != null)?.currency ?? 'EUR')}</PrizeAmount> em prémios</>
     : `${compactNumber(podium.reduce((sum, row) => sum + row.totalViews, 0))} views no pódio`
@@ -329,7 +342,8 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     <main className={styles.main}>
       <h1 className={styles.srOnly}>{lb.name} · {name}</h1>
       {isOwner && shownPrize ? <section className={summary.timerSection} aria-label="Entregar prémios">
-        <PrizeDueBanner prize={shownPrize} leaderboardId={lb.id} returnTo={`/${lb.slug}`} />
+        {/* Período fechado no servidor e por entregar: o painel abre e não se fecha até o streamer escolher uma opção. */}
+        <PrizeDueBanner prize={shownPrize} leaderboardId={lb.id} returnTo={`/${lb.slug}`} member={member} required={prizeDue != null && !prizeDue.processing && !sandbox} />
       </section> : clockFor && <section className={summary.timerSection} aria-label="Fim da competição">
         <CompetitionClock target={clockFor} onEnd={isOwner ? endClock : undefined} />
       </section>}
@@ -375,7 +389,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
                   <Portrait src={row.avatarUrl} name={row.displayName} className={ranking.podiumPortrait} />
                 </span>
                 <strong>{row.displayName}</strong>
-                <span className={ranking.podiumPill}><Gift size={10} /><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prizeText ?? compactNumber(row.totalViews)}</PrizeAmount></span>
+                <span className={ranking.podiumPill} title={prizeHint(reward)}><Gift size={10} /><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prizeText ?? compactNumber(row.totalViews)}</PrizeAmount></span>
                 <span className={ranking.podiumBlock}>
                   <PodiumSurface place={index + 1} />
                   <Laurel className={ranking.podiumWreath} />
@@ -412,7 +426,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
                 <td className={ranking.viewsCell}>{compactNumber(row.totalLikes)}</td>
                 <td className={ranking.viewsCell}>{row.followerCount == null ? '—' : compactNumber(row.followerCount)}</td>
                 <td className={ranking.viewsCell}>{fullNumber(row.videoCount)}</td>
-                <td className={ranking.prizeCell} title={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null) ? undefined : prize ?? undefined}><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prize ?? '—'}</PrizeAmount></td>
+                <td className={ranking.prizeCell} title={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null) ? undefined : prizeHint(reward) ?? prize ?? undefined}><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prize ?? '—'}</PrizeAmount></td>
               </tr>
             })}</tbody>
           </table>

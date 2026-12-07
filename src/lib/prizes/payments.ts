@@ -3,17 +3,19 @@ import type Stripe from 'stripe'
 import { revalidateTag } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { publicEnv } from '@/lib/config/env'
-import { getSubscription, stripe } from '@/lib/billing/stripe'
+import { creatorIsMember, getSubscription, stripe } from '@/lib/billing/stripe'
 import { currentPeriodKey, periodLabel, periodTitle, ALL_TIME } from '@/lib/period'
 import type { Leaderboard, PrizePayment, PrizePayout } from '@/lib/db/types'
-import { closedPeriods, feeFor, netOf, splitPrizes, type DuePrize, type PrizeShare } from './model'
+import { money } from '@/lib/format'
+import { closedPeriods, prizeFees, splitPrizes, type DuePrize, type PrizeShare } from './model'
+import { percentLabel } from './fees'
 
 const appUrl = () => (publicEnv.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '')
 /** Pagar prémios só precisa da chave do Stripe (não dos preços da subscrição). */
 export const prizesConfigured = () => Boolean(process.env.STRIPE_SECRET_KEY?.trim())
 export const prizeTitle = (periodKey: string) => periodKey === ALL_TIME ? 'Prémios da competição' : `Prémios de ${periodTitle(periodKey).replace('Corrida de ', '')}`
 
-type Board = Pick<Leaderboard, 'id' | 'name' | 'period_mode' | 'timezone' | 'ends_at' | 'status'>
+type Board = Pick<Leaderboard, 'id' | 'name' | 'creator_id' | 'period_mode' | 'timezone' | 'ends_at' | 'status'>
 
 /** Períodos fechados deste leaderboard (mais recente primeiro). */
 export async function payablePeriods(board: Board) {
@@ -22,25 +24,30 @@ export async function payablePeriods(board: Board) {
   return closedPeriods(board, (data ?? []).map(row => row.period_key), currentPeriodKey(board))
 }
 
-/** Quem ganha quanto neste período, pelo ranking final e pelos prémios definidos. */
-export async function prizeSplit(leaderboardId: string, periodKey: string): Promise<PrizeShare[]> {
+/**
+ * Quem ganha quanto neste período, pelo ranking final e pelos prémios definidos.
+ * `poolCents`: o prémio total do mês (todos os lugares definidos), que fixa a percentagem da taxa.
+ */
+export async function prizeSplit(leaderboardId: string, periodKey: string): Promise<{ shares: PrizeShare[]; poolCents: number }> {
   const db = createAdminClient()
   const { data: rewards, error } = await db.from('rewards').select('position,amount_cents').eq('leaderboard_id', leaderboardId)
   if (error) throw error
-  const positions = (rewards ?? []).filter(r => (r.amount_cents ?? 0) > 0).map(r => r.position)
-  if (!positions.length) return []
+  const paid = (rewards ?? []).filter(r => (r.amount_cents ?? 0) > 0)
+  const poolCents = paid.reduce((sum, r) => sum + (r.amount_cents ?? 0), 0)
+  const positions = paid.map(r => r.position)
+  if (!positions.length) return { shares: [], poolCents }
   const { data: entries, error: entriesError } = await db.from('leaderboard_entries').select('participant_id,rank')
     .eq('leaderboard_id', leaderboardId).eq('period_key', periodKey).in('rank', positions)
   if (entriesError) throw entriesError
   const ids = (entries ?? []).map(e => e.participant_id)
-  if (!ids.length) return []
+  if (!ids.length) return { shares: [], poolCents }
   // Desqualificados não recebem (a posição fica sem prémio).
   const { data: participants, error: participantsError } = await db.from('leaderboard_participants')
     .select('id,clipper_profile_id').in('id', ids).eq('status', 'active')
   if (participantsError) throw participantsError
   const profileOf = new Map((participants ?? []).map(p => [p.id, p.clipper_profile_id]))
-  return splitPrizes(rewards ?? [], (entries ?? []).filter(e => profileOf.has(e.participant_id))
-    .map(e => ({ rank: e.rank, participantId: e.participant_id, clipperProfileId: profileOf.get(e.participant_id)! })))
+  return { poolCents, shares: splitPrizes(rewards ?? [], (entries ?? []).filter(e => profileOf.has(e.participant_id))
+    .map(e => ({ rank: e.rank, participantId: e.participant_id, clipperProfileId: profileOf.get(e.participant_id)! }))) }
 }
 
 /** Os prémios do período que acabou de fechar, se ainda não foram entregues. Os mais antigos ficam nas Definições. */
@@ -61,7 +68,8 @@ export async function upcomingPrize(board: Board): Promise<DuePrize | null> {
 
 async function prizeFor(board: Board, periodKey: string): Promise<DuePrize | null> {
   if (await paidPayment(board.id, periodKey)) return null
-  const [split, processing] = await Promise.all([prizeSplit(board.id, periodKey), processingPayment(board.id, periodKey)])
+  const [{ shares: split, poolCents }, processing, member] = await Promise.all([
+    prizeSplit(board.id, periodKey), processingPayment(board.id, periodKey), creatorIsMember(board.creator_id)])
   if (!split.length) return null
   const ids = split.map(share => share.clipperProfileId)
   const db = createAdminClient()
@@ -72,6 +80,7 @@ async function prizeFor(board: Board, periodKey: string): Promise<DuePrize | nul
   const profileOf = new Map((profiles ?? []).map(p => [p.id, p]))
   const accountOf = new Map((accounts ?? []).map(a => [a.clipper_profile_id, a]))
   return { periodKey, periodName: periodKey === ALL_TIME ? 'A competição' : periodLabel(periodKey), processing,
+    fees: prizeFees(poolCents, split.map(share => share.amountCents), member),
     amountCents: split.reduce((sum, share) => sum + share.amountCents, 0),
     winners: split.map(share => ({ position: share.position, amountCents: share.amountCents,
       name: profileOf.get(share.clipperProfileId)?.display_name ?? 'Clipper', username: accountOf.get(share.clipperProfileId)?.username ?? null,
@@ -80,13 +89,14 @@ async function prizeFor(board: Board, periodKey: string): Promise<DuePrize | nul
 }
 
 /**
- * Pagamento manual: o streamer pagou diretamente a cada clipper. Fica registado como entregue (sem taxa e sem saque
- * no site), para o retângulo desaparecer e os clippers verem o prémio como pago.
+ * Entrega direta de um membro (sem taxa): o streamer pagou diretamente a cada clipper. Fica registado como entregue
+ * (sem saque no site), para o retângulo desaparecer e os clippers verem o prémio como pago.
+ * Quem não é membro paga primeiro a taxa (createPrizeCheckout com method 'manual').
  */
 export async function recordManualPayment(board: Board, periodKey: string) {
   if (!(await payablePeriods(board)).includes(periodKey)) throw new Error('Este período ainda não terminou.')
   if (await paidPayment(board.id, periodKey)) return
-  const split = await prizeSplit(board.id, periodKey)
+  const { shares: split } = await prizeSplit(board.id, periodKey)
   if (!split.length) throw new Error('Não há prémios para entregar neste período.')
   const db = createAdminClient()
   const now = new Date().toISOString()
@@ -131,38 +141,50 @@ export async function payoutsOf(paymentId: string) {
 }
 
 /**
- * Cria o Checkout do Stripe com o valor exato dos prémios (os 5% saem da parte de cada clipper). A divisão fica guardada já (a "fotografia" do ranking
- * final) e só passa a poder ser sacada quando o pagamento for confirmado.
+ * Cria o Checkout do Stripe. A divisão fica guardada já (a "fotografia" do ranking final).
+ * - 'stripe' (automático): o streamer paga exatamente o valor dos prémios; a taxa e os 2,10 € por vencedor saem da parte
+ *   de cada clipper, que só a pode levantar quando o pagamento for confirmado.
+ * - 'manual' (entrega direta): o streamer paga só a taxa do farmerrr; confirmado o pagamento, os prémios ficam entregues.
+ *   Membros não têm taxa: fica logo registado como entregue e devolve null (sem Checkout).
  */
-export async function createPrizeCheckout({ userId, email, board, periodKey, returnPath }: {
-  userId: string; email?: string; board: Board; periodKey: string; returnPath: string
-}) {
+export async function createPrizeCheckout({ userId, email, board, periodKey, returnPath, method }: {
+  userId: string; email?: string; board: Board; periodKey: string; returnPath: string; method: 'stripe' | 'manual'
+}): Promise<string | null> {
   if (!(await payablePeriods(board)).includes(periodKey)) throw new Error('Este período ainda não terminou.')
   if (await paidPayment(board.id, periodKey)) throw new Error('Os prémios deste período já foram pagos.')
-  const split = await prizeSplit(board.id, periodKey)
+  const { shares: split, poolCents } = await prizeSplit(board.id, periodKey)
   if (!split.length) throw new Error('Não há prémios para pagar neste período.')
   const prizes = split.reduce((sum, share) => sum + share.amountCents, 0)
-  const fee = split.reduce((sum, share) => sum + feeFor(share.amountCents), 0)
+  const fees = prizeFees(poolCents, split.map(share => share.amountCents), await creatorIsMember(board.creator_id))
+  const manual = method === 'manual'
+  if (manual && fees.manualFeeCents === 0) { await recordManualPayment(board, periodKey); return null }
+  if (!manual && !fees.automatic) throw new Error('O pagamento pela plataforma precisa de um prémio total de 100 € e 10 € por lugar.')
 
   const db = createAdminClient()
-  const { data: payment, error } = await db.from('prize_payments')
-    .insert({ leaderboard_id: board.id, period_key: periodKey, prizes_cents: prizes, fee_cents: fee }).select('id').single()
+  const deducted = split.map((share, i) => share.amountCents - fees.netCents[i])
+  const { data: payment, error } = await db.from('prize_payments').insert({
+    leaderboard_id: board.id, period_key: periodKey, prizes_cents: prizes, method,
+    fee_cents: manual ? fees.manualFeeCents : deducted.reduce((sum, cents) => sum + cents, 0),
+  }).select('id').single()
   if (error) throw error
-  const { error: payoutsError } = await db.from('prize_payouts').insert(split.map(share => ({
-    payment_id: payment.id, position: share.position, amount_cents: netOf(share.amountCents), fee_cents: feeFor(share.amountCents),
-    participant_id: share.participantId, clipper_profile_id: share.clipperProfileId,
+  const { error: payoutsError } = await db.from('prize_payouts').insert(split.map((share, i) => ({
+    payment_id: payment.id, position: share.position, participant_id: share.participantId, clipper_profile_id: share.clipperProfileId,
+    // Automático: líquido (prémio − taxa − 2,10 €). Manual: o prémio inteiro, entregue pelo streamer.
+    amount_cents: manual ? share.amountCents : fees.netCents[i], fee_cents: manual ? 0 : deducted[i],
   })))
   if (payoutsError) throw payoutsError
 
   const customer = (await getSubscription(userId))?.stripe_customer_id
-  const metadata = { kind: 'prize_payment', prize_payment_id: payment.id, leaderboard_id: board.id, period_key: periodKey }
+  const metadata = { kind: 'prize_payment', prize_payment_id: payment.id, leaderboard_id: board.id, period_key: periodKey, method }
   const title = prizeTitle(periodKey)
+  const name = manual ? `Taxa farmerrr — ${title} — ${board.name}` : `${title} — ${board.name}`
   const session = await stripe().checkout.sessions.create({
     mode: 'payment', locale: 'pt', client_reference_id: userId, metadata,
     ...(customer ? { customer } : { customer_email: email }),
-    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: prizes,
-      product_data: { name: `${title} — ${board.name}`, description: `${split.length} ${split.length === 1 ? 'clipper' : 'clippers'} premiados` } } }],
-    payment_intent_data: { transfer_group: `prize_${payment.id}`, metadata, description: `${title} — ${board.name}` },
+    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: manual ? fees.manualFeeCents : prizes,
+      product_data: { name, description: manual ? `${percentLabel(fees.percent)} sobre ${money(prizes)} em prémios entregues diretamente`
+        : `${split.length} ${split.length === 1 ? 'clipper' : 'clippers'} premiados` } } }],
+    payment_intent_data: { transfer_group: `prize_${payment.id}`, metadata, description: name },
     success_url: `${appUrl()}/api/stripe/retorno?session_id={CHECKOUT_SESSION_ID}&seguinte=${encodeURIComponent(returnPath)}`,
     cancel_url: `${appUrl()}${returnPath}`,
   })
@@ -177,9 +199,11 @@ const idOf = (value: string | { id: string } | null | undefined) => typeof value
  * Multibanco é assíncrono: a sessão termina "unpaid" e o pagamento chega mais tarde (async_payment_succeeded).
  * Devolve null se a sessão não for de prémios.
  */
-export async function settlePrizeCheckout(session: Stripe.Checkout.Session): Promise<'paid' | 'processing' | 'refunded' | null> {
+export async function settlePrizeCheckout(session: Stripe.Checkout.Session): Promise<'paid' | 'delivered' | 'processing' | 'refunded' | null> {
   const paymentId = session.metadata?.kind === 'prize_payment' ? session.metadata.prize_payment_id : null
   if (!paymentId) return null
+  // Taxa da entrega direta: paga a taxa, os prémios ficam entregues (sem saque no site).
+  const manual = session.metadata?.method === 'manual'
   if (session.payment_status !== 'paid') {
     // Multibanco: o Checkout terminou mas a referência ainda não foi paga. Fica marcado (o retângulo deixa de
     // deixar pagar outra vez) até chegar o async_payment_succeeded ou o async_payment_failed.
@@ -204,10 +228,11 @@ export async function settlePrizeCheckout(session: Stripe.Checkout.Session): Pro
   }
   if (error) throw error
   if (updated?.length) {
-    await db.from('prize_payouts').update({ status: 'available' }).eq('payment_id', paymentId).eq('status', 'awaiting_payment')
+    await db.from('prize_payouts').update(manual ? { status: 'paid', transferred_at: new Date().toISOString() } : { status: 'available' })
+      .eq('payment_id', paymentId).eq('status', 'awaiting_payment')
     await refreshBoard(updated[0].leaderboard_id)
   }
-  return 'paid'
+  return manual ? 'delivered' : 'paid'
 }
 
 /** Checkout abandonado ou Multibanco que não foi pago a tempo. */

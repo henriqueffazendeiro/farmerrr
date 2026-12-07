@@ -55,7 +55,7 @@ export async function middleware(request: NextRequest) {
     const seguinte = request.nextUrl.searchParams.get('seguinte')
     const target = seguinte?.startsWith('/') ? seguinte : '/dashboard'
     const url = request.nextUrl.clone()
-    // O destino pode trazer parâmetros (ex.: /dashboard/novo?plano=anual): caminho e query em separado.
+    // O destino pode trazer parâmetros (ex.: /dashboard/novo?preview=1): caminho e query em separado.
     const destination = new URL(target, request.nextUrl.origin)
     url.search = destination.search
     // "Começar" aponta para /dashboard/novo; quem já tem página vai direto

@@ -101,13 +101,13 @@ const sections: LegalSection[] = [
     id: 'planos',
     title: 'Planos e pagamentos',
     content: <ul>
-      <li>Planos mensal e anual, aos preços indicados em <Link href="/precos">Preços</Link> na data de contratação, com impostos incluídos.</li>
-      <li>Período experimental de 14 dias. O cancelamento durante este período não gera cobrança.</li>
-      <li>A subscrição renova automaticamente por períodos iguais até ser cancelada.</li>
+      <li>A utilização do Serviço é gratuita. São cobradas apenas a taxa sobre os prémios em dinheiro (ver <a href="#pagamento-premios">Pagamento de prémios</a>) e, se o Streamer a escolher, a adesão de membro.</li>
+      <li>A adesão de membro é anual, ao preço indicado em <Link href="/precos">Preços</Link> na data de contratação, com impostos incluídos. Durante a adesão, o Streamer não paga a taxa do {LEGAL.brand} sobre os prémios. Os custos do prestador de pagamentos continuam a aplicar-se.</li>
+      <li>A adesão renova automaticamente por períodos iguais até ser cancelada.</li>
       <li>Alterações de preço são comunicadas com 30 dias de antecedência.</li>
       <li>O cancelamento produz efeito no fim do período pago.</li>
       <li>Períodos iniciados não são reembolsados, salvo o disposto na secção seguinte ou na lei.</li>
-      <li>A falta de pagamento pode levar à suspensão das funcionalidades pagas.</li>
+      <li>A falta de pagamento da adesão faz cessar as vantagens de membro.</li>
       <li>Os pagamentos são processados por um prestador de serviços de pagamento. O {LEGAL.brand} não guarda dados completos de cartões.</li>
     </ul>,
   },
@@ -116,14 +116,22 @@ const sections: LegalSection[] = [
     title: 'Pagamento de prémios',
     content: <>
       <p>
-        No fim de cada período da competição, o Streamer pode entregar os prémios de forma automática, através do
-        Serviço, ou de forma manual, diretamente a cada Clipper. Os vencedores e os valores resultam da classificação
-        final do período e dos prémios definidos pelo Streamer.
+        O Streamer define os prémios em dinheiro no início de cada período, com um valor total mínimo de 100 €. No fim
+        de cada período, o Streamer entrega os prémios de forma automática, através do Serviço, ou de forma manual,
+        diretamente a cada Clipper. Os vencedores e os valores resultam da classificação final do período e dos prémios
+        definidos pelo Streamer. O período seguinte só avança depois de o Streamer escolher uma das duas formas.
+      </p>
+      <p>
+        Taxa: sobre os prémios em dinheiro é aplicada uma taxa de serviço, em percentagem, que desce à medida que o valor
+        total do prémio do período aumenta (por exemplo, 12% num prémio de 100 €, 4,8% em 500 € e 2,3% em 5000 €). A
+        percentagem aplicável é indicada antes de cada pagamento. Os membros não pagam a parte do {LEGAL.brand}: aplicam-se
+        apenas os custos do prestador de pagamentos.
       </p>
       <p>Pagamento automático:</p>
       <ul>
-        <li>O Streamer paga o valor total dos prémios através de um prestador de serviços de pagamento (Stripe), que detém e transfere os fundos. O {LEGAL.brand} não guarda dados bancários nem dados completos de cartões.</li>
-        <li>É cobrada uma taxa de serviço de 5% sobre o valor de cada prémio, descontada ao montante recebido pelo Clipper. O Streamer não paga taxas adicionais.</li>
+        <li>Disponível para prémios com um valor total de pelo menos 100 € e de pelo menos 10 € por lugar pago.</li>
+        <li>O Streamer paga o valor total dos prémios através de um prestador de serviços de pagamento (Stripe), por cartão, MB WAY ou Multibanco. O prestador detém e transfere os fundos. O {LEGAL.brand} não guarda dados bancários nem dados completos de cartões.</li>
+        <li>A taxa e um custo de processamento de 2,10 € por vencedor são descontados ao montante recebido por cada Clipper. O Streamer não paga mais do que o valor dos prémios. A página da competição indica, para cada lugar, o valor mínimo que o Clipper recebe.</li>
         <li>Para levantar o prémio, o Clipper cria uma conta junto do prestador de pagamentos e fornece os dados exigidos por lei, incluindo identificação e IBAN. O prestador pode pedir verificação adicional e atrasar ou recusar levantamentos, nos termos das suas próprias condições. O prestador pode exigir idade mínima de 18 anos.</li>
         <li>Os prazos de chegada do dinheiro dependem do prestador de pagamentos e do banco do Clipper.</li>
         <li>Os prémios de cada período só podem ser pagos uma vez. Pagamentos em duplicado são reembolsados.</li>
@@ -131,7 +139,8 @@ const sections: LegalSection[] = [
       </ul>
       <p>Pagamento manual:</p>
       <ul>
-        <li>O Streamer paga diretamente a cada Clipper, fora do Serviço, e regista no Serviço que os prémios foram entregues. Não é cobrada taxa.</li>
+        <li>O Streamer paga diretamente a cada Clipper, fora do Serviço, e regista no Serviço que os prémios foram entregues. Os Clippers recebem o valor integral do prémio.</li>
+        <li>O Streamer paga ao {LEGAL.brand}, através do prestador de pagamentos, a taxa que seria aplicada no pagamento automático, sem o custo de processamento por vencedor. Os prémios ficam registados como entregues quando esse pagamento é confirmado. Os membros não pagam esta taxa.</li>
         <li>O {LEGAL.brand} não intervém, não verifica nem é responsável por estes pagamentos.</li>
       </ul>
       <p>

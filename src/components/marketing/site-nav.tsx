@@ -11,19 +11,20 @@ export const SOCIAL_LINKS = [
 export function SiteNav() {
   return (
     <header className="sticky top-0 z-50 border-b border-line/50 bg-canvas/70 backdrop-blur-xl">
-      <Container className="flex h-16 items-center justify-center sm:justify-between">
+      <Container className="flex h-14 items-center justify-between sm:h-16">
         <Link href="/">
           <BrandLogo />
         </Link>
 
-        <nav className="hidden items-center gap-2 sm:flex">
+        {/* No telemóvel só aparece o Login (à direita); Twitter e Discord só a partir de 640px. */}
+        <nav className="flex items-center gap-2">
           {SOCIAL_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               target="_blank"
               rel="noreferrer"
-              className="rounded-sm px-3 py-2 text-sm text-fg-muted transition-colors hover:text-fg"
+              className="hidden rounded-sm px-3 py-2 text-sm text-fg-muted transition-colors hover:text-fg sm:block"
             >
               {link.label}
             </Link>

@@ -33,28 +33,28 @@ function fakeDb(row) {
 
 function billing(row, env = {}) {
   const { state, db } = fakeDb(row);
-  for (const name of ['STRIPE_SECRET_KEY', 'STRIPE_PRICE_MONTHLY', 'STRIPE_PRICE_YEARLY']) delete process.env[name];
+  for (const name of ['STRIPE_SECRET_KEY', 'STRIPE_PRICE_YEARLY']) delete process.env[name];
   Object.assign(process.env, env);
   const mod = load('src/lib/billing/stripe.ts', { '@/lib/supabase/admin': { createAdminClient: () => db }, stripe: function Stripe() {} });
   return { mod, state };
 }
-const configured = { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PRICE_MONTHLY: 'price_m', STRIPE_PRICE_YEARLY: 'price_y' };
+const configured = { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PRICE_YEARLY: 'price_y' };
 const sub = (over = {}) => ({ id: 'sub_1', customer: 'cus_1', status: 'trialing', metadata: { profile_id: 'owner' },
   items: { data: [{ price: { id: 'price_y' } }] }, trial_end: 1767225600, current_period_end: 1767225600, ...over });
 
-test('Without Stripe keys nothing is blocked (pages stay public)', async () => {
-  const { mod } = billing(null);
-  assert.equal(mod.billingConfigured(), false);
-  assert.equal(await mod.creatorHasAccess('creator'), true);
+test('Membership is configured with the Stripe key and the yearly price only', () => {
+  assert.equal(billing(null).mod.billingConfigured(), false);
+  assert.equal(billing(null, configured).mod.billingConfigured(), true);
 });
 
-test('With Stripe configured, only trialing / active / past_due keep the page public', async () => {
+test('Members: active yearly or courtesy access (trialing / active / past_due); everyone else pays the fee', async () => {
   for (const [status, expected] of [['trialing', true], ['active', true], ['past_due', true], ['canceled', false], ['incomplete', false]]) {
-    const { mod } = billing({ status }, configured);
-    assert.equal(await mod.creatorHasAccess('creator'), expected, status);
+    const { mod } = billing({ status, plan: 'yearly' }, configured);
+    assert.equal(await mod.isMember('owner'), expected, status);
+    assert.equal(await mod.creatorIsMember('creator'), expected, status);
   }
-  const { mod } = billing(null, configured);
-  assert.equal(await mod.creatorHasAccess('creator'), false, 'sem subscrição');
+  assert.equal(await billing({ status: 'active', plan: 'cortesia' }).mod.isMember('owner'), true, 'cortesia');
+  assert.equal(await billing(null, configured).mod.isMember('owner'), false, 'sem adesão');
 });
 
 test('Stripe subscription is saved with plan, dates and mapped status', async () => {

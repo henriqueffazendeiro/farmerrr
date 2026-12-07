@@ -7,8 +7,8 @@ import { isStreamPlatform } from '@/lib/streams/model'
 
 export const metadata: Metadata = { title: 'Criar a tua página' }
 
-export default async function NewLeaderboardPage({ searchParams }: { searchParams: Promise<{ preview?: string; plano?: string }> }) {
-  const { preview, plano } = await searchParams
+export default async function NewLeaderboardPage({ searchParams }: { searchParams: Promise<{ preview?: string }> }) {
+  const { preview } = await searchParams
   const creator = await getMyCreator()
   // As duas consultas só dependem do criador — correm em paralelo.
   const [leaderboard, { data }] = creator ? await Promise.all([
@@ -18,6 +18,5 @@ export default async function NewLeaderboardPage({ searchParams }: { searchParam
   ]) : [null, { data: null }]
   if (leaderboard && preview !== '1') redirect(`/${leaderboard.slug}`)
   return <SetupWizard initialPlatform={data && isStreamPlatform(data.platform) ? data.platform : undefined}
-    initialChannel={data?.channel_url} previewSlug={leaderboard?.slug}
-    plan={plano === 'anual' ? 'yearly' : 'monthly'} />
+    initialChannel={data?.channel_url} previewSlug={leaderboard?.slug} />
 }

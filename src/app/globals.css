@@ -138,24 +138,6 @@ body {
   font-feature-settings: 'tnum';
 }
 
-.ecosystem-marquee {
-  animation: ecosystem-marquee 24s linear infinite;
-}
-
-.ecosystem-marquee:hover {
-  animation-play-state: paused;
-}
-
-@keyframes ecosystem-marquee {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(calc(-50% - 0.5rem));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

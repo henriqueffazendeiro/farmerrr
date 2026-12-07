@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { MAX_REWARD_POSITIONS } from '@/lib/leaderboards/reward-positions'
+import { prizeProblem } from '@/lib/prizes/fees'
 
 export const onboardingSchema = z.object({
   // Só há competições mensais automáticas (do dia 1 ao último dia de cada mês). `.catch`: pagamentos antigos ainda em curso.
@@ -15,7 +16,12 @@ export const onboardingSchema = z.object({
     position: z.number().int().min(1).max(MAX_REWARD_POSITIONS),
     amountCents: z.number().int().min(1).max(100000000),
   })).max(MAX_REWARD_POSITIONS).refine(rewards => new Set(rewards.map(reward => reward.position)).size === rewards.length,
-    'Cada lugar só pode ter um prémio.').default([]),
+    'Cada lugar só pode ter um prémio.')
+    // Prémio total mínimo de 100 € e 10 € por lugar pago.
+    .superRefine((rewards, ctx) => {
+      const problem = prizeProblem(rewards.map(reward => reward.amountCents))
+      if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem })
+    }).default([]),
 })
 
 export type OnboardingInput = z.infer<typeof onboardingSchema>

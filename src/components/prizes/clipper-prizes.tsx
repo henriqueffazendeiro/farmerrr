@@ -51,7 +51,7 @@ export function ClipperPrizesView({ prizes, account, slug, preview = false }: {
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{prize.title.replace('Prémios de ', '')}</span>
             <span className="block truncate text-xs text-fg-subtle">
-              {prize.manual ? 'Pago pelo streamer' : <>{prize.fee_cents > 0 && `${money(prize.amount_cents + prize.fee_cents, prize.currency)} − 5% · `}{statusLabel[prize.status]}</>}
+              {prize.manual ? 'Pago pelo streamer' : <>{prize.fee_cents > 0 && `${money(prize.amount_cents + prize.fee_cents, prize.currency)} − ${money(prize.fee_cents, prize.currency)} de taxa e custos · `}{statusLabel[prize.status]}</>}
             </span>
           </span>
           <span className="nums shrink-0 font-medium">{money(prize.amount_cents, prize.currency)}</span>

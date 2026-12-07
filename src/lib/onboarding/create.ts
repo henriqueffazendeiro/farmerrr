@@ -7,7 +7,7 @@ import { normalizeStreamChannel } from '@/lib/streams/public-input'
 import { PUBLIC_STREAM_MARKER, readPublicChannel, type PublicChannelSnapshot } from '@/lib/streams/public-provider'
 import { syncStreamConnection } from '@/lib/streams/sync'
 import { keepOnlyConnection } from '@/lib/streams/connections'
-import { onboardingSchema, type OnboardingInput } from './schema'
+import type { OnboardingInput } from './schema'
 
 export type CreatedPage = { error?: string; slug?: string; notice?: string }
 
@@ -95,24 +95,4 @@ export async function createOnboardingPage(user: { id: string }, values: Onboard
   revalidatePath('/dashboard', 'layout')
   revalidatePath(`/${slug}`)
   return { slug, notice }
-}
-
-// ─── Respostas do assistente guardadas no Checkout do Stripe até ao pagamento ───
-// (metadados do Stripe: no máximo 500 caracteres por valor; os prémios vão num campo à parte)
-
-export function encodeOnboarding(values: OnboardingInput) {
-  const { rewards, ...rest } = values
-  return { onboarding: JSON.stringify(rest), onboarding_rewards: rewards.map(reward => `${reward.position}:${reward.amountCents}`).join(',') }
-}
-
-export function decodeOnboarding(metadata: Record<string, string> | null | undefined): OnboardingInput | null {
-  if (!metadata?.onboarding) return null
-  try {
-    const rewards = (metadata.onboarding_rewards || '').split(',').filter(Boolean).map(item => {
-      const [position, amountCents] = item.split(':').map(Number)
-      return { position, amountCents }
-    })
-    const parsed = onboardingSchema.safeParse({ ...JSON.parse(metadata.onboarding), rewards })
-    return parsed.success ? parsed.data : null
-  } catch { return null }
 }

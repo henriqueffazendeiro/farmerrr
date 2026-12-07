@@ -1,80 +1,77 @@
-import { BackdropWordmark } from '@/components/marketing/backdrop-wordmark'
 import { EcosystemStrip } from '@/components/marketing/ecosystem-strip'
 import { InteractiveDemo } from '@/components/marketing/interactive-demo'
 import { FaqSection } from '@/components/marketing/faq-section'
 import { CommunityCta } from '@/components/marketing/community-cta'
+import type { CSSProperties } from 'react'
+import Link from 'next/link'
 import { PricingCards } from '@/components/marketing/pricing-cards'
-import { ButtonLink } from '@/components/ui/button'
+import { Users } from 'lucide-react'
+import { HeroHeadline } from '@/components/marketing/hero-headline'
+import { HoloBadge } from '@/components/marketing/holo-badge'
+import hero from '@/components/marketing/hero.module.css'
+import lines from '@/components/marketing/lines.module.css'
 import { Container } from '@/components/ui/container'
+import { cn } from '@/lib/utils'
 
 export default function LandingPage() {
   return (
     <>
       {/* ─── Hero ─────────────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden pt-8 pb-12 sm:pt-28 sm:pb-20">
-        <BackdropWordmark />
-
+      <section className="relative overflow-hidden pt-12 pb-12 sm:pt-20 sm:pb-20 lg:pt-[max(6.125rem,calc(33svh-10.875rem))]">
         <Container className="relative text-center">
-          <p className="inline-flex items-center gap-2 rounded-sm border border-line bg-surface/70 px-3.5 py-1.5 text-[11px] font-medium tracking-[0.14em] text-fg-muted uppercase sm:px-3.5 sm:py-1.5 sm:text-[11px] sm:tracking-[0.16em]">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-50" />
-              <span className="relative inline-flex h-full w-full rounded-full bg-accent" />
-            </span>
-            A construir em comunidade
-          </p>
-
-          {/* "Repercute. Recebe." lado a lado; o remate — "Reage." — leva a cor. */}
-          <h1 className="mx-auto mt-6 max-w-4xl text-[clamp(30px,10vw,60px)] leading-[0.95] font-semibold tracking-[-0.045em] text-balance sm:mt-8 sm:text-7xl lg:text-8xl">
-            <span className="whitespace-nowrap sm:whitespace-normal">Repercute<span className="hidden sm:inline">.</span> Recebe<span className="hidden sm:inline">.</span></span>
-            <br />
-            <span className="text-accent">Reage.</span>
-          </h1>
-
-          <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-fg-muted sm:mt-8 sm:text-lg">
-            Junta os teus clippers numa competição onde cada view conta<span className="sm:hidden">.</span><span className="hidden sm:inline"> — e revive tudo num Recap feito para a tua stream.</span>
-          </p>
-
-          <div className="mt-7 flex h-12 w-full items-stretch justify-center gap-2 sm:mt-10 sm:gap-3">
-            <ButtonLink href="/entrar?seguinte=/dashboard/novo" size="lg" className="box-border h-full min-w-0 flex-1 border border-transparent bg-clip-padding px-3 text-base sm:flex-none sm:px-6">
-              Começar
-            </ButtonLink>
-            <ButtonLink href="#como-funciona" size="lg" variant="secondary" className="box-border border-0 h-full min-w-0 flex-1 px-3 text-base sm:flex-none sm:px-6">
-              Como funciona
-            </ButtonLink>
+          <div className={cn(hero.rise, 'mb-5 flex justify-center sm:mb-6')}>
+            <HoloBadge>
+              <Users aria-hidden="true" className="size-3.5" strokeWidth={2} />
+              A construir em comunidade
+            </HoloBadge>
           </div>
 
-          <p className="mt-5 text-sm text-fg-subtle">
-            14 dias grátis · cancelas quando quiseres
-          </p>
+          <div className={cn(hero.rise, 'text-[clamp(1.75rem,2vw+1.2rem,3rem)] leading-[1.16] font-semibold tracking-[-0.035em] text-pretty max-sm:leading-[1.3]')} style={{ '--i': 1 } as CSSProperties}>
+            <HeroHeadline />
+          </div>
+
+          <div className={cn(hero.rise, 'mt-6 flex flex-col items-center gap-5 sm:mt-10')} style={{ '--i': 2 } as CSSProperties}>
+            <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-2">
+              <Link href="/entrar?seguinte=/dashboard/novo" className={cn(hero.btn, hero.primary)}>
+                Começar gratuitamente
+              </Link>
+              <Link href={`/entrar?seguinte=${encodeURIComponent('/dashboard/subscricao')}`} className={cn(hero.btn, hero.rainbow)}>
+                <span>Tornar-me membro</span>
+              </Link>
+            </div>
+            <p className="relative z-[1] text-[13px] text-fg-subtle sm:text-sm">Junta os teus clippers numa competição onde cada view conta. Grátis, sem cartão.</p>
+          </div>
         </Container>
       </section>
 
       {/* ─── Demo interativa ───────────────────────────────────────────── */}
       <InteractiveDemo />
 
-      {/* ─── Ecossistema ───────────────────────────────────────────────── */}
-      <EcosystemStrip />
+      {/* Daqui para baixo: moldura com linhas laterais e separadores entre secções. */}
+      <div className={lines.frame}>
+        {/* ─── Ecossistema ───────────────────────────────────────────────── */}
+        <EcosystemStrip />
 
-      {/* ─── Preços ───────────────────────────────────────────────────────── */}
-      <section id="precos" className="scroll-mt-20 border-t border-line/50 py-20 sm:py-28">
-        <Container>
-          <div className="text-center">
-            <h2 className="text-3xl font-semibold tracking-[-0.03em] text-balance sm:text-4xl">
-              Tudo o que precisas. Num só plano.
-            </h2>
-            <p className="mx-auto mt-4 max-w-lg text-fg-muted">
-              Sem complicações. Só tens de escolher como queres começar.
-            </p>
-          </div>
+        {/* ─── Preços ───────────────────────────────────────────────────────── */}
+        <section id="precos" className="scroll-mt-20 py-20 sm:py-28">
+          <Container>
+            <div className="text-center">
+              <h2 className="text-4xl leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
+                Torna-te membro.
+                <br />
+                <span className="text-fg-subtle">Zero taxas.</span>
+              </h2>
+            </div>
 
-          <PricingCards />
-        </Container>
-      </section>
+            <PricingCards />
+          </Container>
+        </section>
 
-      <FaqSection />
+        <FaqSection />
 
-      {/* ─── CTA final ────────────────────────────────────────────────────── */}
-      <CommunityCta />
+        {/* ─── CTA final ────────────────────────────────────────────────────── */}
+        <CommunityCta />
+      </div>
     </>
   )
 }

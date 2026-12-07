@@ -1,0 +1,56 @@
+/* Moldura com linhas finas (como no slideshow.sh): duas linhas verticais nos lados, que aparecem
+   gradualmente de cima para baixo, e uma linha horizontal entre secções, só dentro da largura do conteúdo. */
+.frame {
+  --rule: rgb(255 255 255 / 0.1);
+  position: relative;
+  max-width: 1100px;
+  margin-inline: auto;
+}
+
+.frame > * + * {
+  position: relative;
+  border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 40rem) {
+  .frame {
+    width: min(1100px, 100% - 3rem);
+  }
+
+  .frame::before,
+  .frame::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent 4rem, var(--rule) 26rem);
+  }
+
+  .frame::before {
+    left: 0;
+  }
+
+  .frame::after {
+    right: 0;
+  }
+
+  /* Pequenas cruzes onde cada separador encontra as linhas laterais. */
+  .frame > * + *::before {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    top: -5px;
+    right: -5px;
+    left: -5px;
+    height: 9px;
+    pointer-events: none;
+    --cross: rgb(241 240 236 / 0.35);
+    background:
+      linear-gradient(var(--cross), var(--cross)) left 0 top 4px / 9px 1px no-repeat,
+      linear-gradient(var(--cross), var(--cross)) left 4px top 0 / 1px 9px no-repeat,
+      linear-gradient(var(--cross), var(--cross)) right 0 top 4px / 9px 1px no-repeat,
+      linear-gradient(var(--cross), var(--cross)) right 4px top 0 / 1px 9px no-repeat;
+  }
+}

@@ -5,7 +5,7 @@ import { getCurrentUser } from '@/lib/supabase/server'
 import { getOwnedLeaderboard } from '@/lib/db/queries'
 import { getClipperMembership } from '@/lib/clippers/session'
 import { safeNext } from '@/lib/billing/checkout'
-import { createPrizeCheckout, prizesConfigured, recordManualPayment } from './payments'
+import { createPrizeCheckout, prizesConfigured } from './payments'
 import { ensurePayoutAccount, expressDashboardUrl, onboardingUrl, payoutAccount, withdrawPrizes } from './payouts'
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '')
@@ -18,17 +18,20 @@ export async function payPrizesAction(form: FormData) {
   if (!board) redirect('/dashboard')
   const back = safeNext(form.get('returnTo'), `/dashboard/l/${board.id}/definicoes`)
   if (!prizesConfigured()) redirect(`${back}${back.includes('?') ? '&' : '?'}premios=indisponivel`)
-  let url: string
+  let url: string | null
   try {
-    url = await createPrizeCheckout({ userId: user.id, email: user.email, board, periodKey: text(form, 'periodKey'), returnPath: back })
+    url = await createPrizeCheckout({ userId: user.id, email: user.email, board, periodKey: text(form, 'periodKey'), returnPath: back, method: 'stripe' })
   } catch (error) {
     console.error('[prize checkout]', error instanceof Error ? error.message : error)
     redirect(`${back}${back.includes('?') ? '&' : '?'}premios=erro`)
   }
-  redirect(url)
+  redirect(url ?? back)
 }
 
-/** Streamer: "Já paguei a todos" (pagamento manual, fora do site). */
+/**
+ * Streamer: entrega direta (fora do site). Quem não é membro paga a taxa do farmerrr no Checkout do Stripe e os prémios
+ * ficam entregues quando o pagamento for confirmado. Membros: fica logo registado como entregue.
+ */
 export async function markPrizesManualAction(form: FormData) {
   const user = await getCurrentUser()
   if (!user) redirect('/entrar?seguinte=/dashboard')
@@ -36,13 +39,15 @@ export async function markPrizesManualAction(form: FormData) {
   if (!board) redirect('/dashboard')
   const back = safeNext(form.get('returnTo'), `/dashboard/l/${board.id}/definicoes`)
   const join = back.includes('?') ? '&' : '?'
-  let notice = 'entregue'
-  try { await recordManualPayment(board, text(form, 'periodKey')) }
-  catch (error) {
+  let next = `${back}${join}premios=entregue`
+  try {
+    const url = await createPrizeCheckout({ userId: user.id, email: user.email, board, periodKey: text(form, 'periodKey'), returnPath: back, method: 'manual' })
+    if (url) next = url
+  } catch (error) {
     console.error('[prize manual]', error instanceof Error ? error.message : error)
-    notice = 'erro'
+    next = `${back}${join}premios=erro`
   }
-  redirect(`${back}${join}premios=${notice}`)
+  redirect(next)
 }
 
 /**

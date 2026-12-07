@@ -1,71 +1,54 @@
+import { CircleCheck, Hand, CreditCard, Smartphone } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Container } from '@/components/ui/container'
+import { TikTokIcon } from '@/components/ui/discord-icon'
+import styles from './ecosystem.module.css'
+import { PlatformSwap } from './platform-swap'
 
-const PLATFORMS: { name: string; logoSrc: string; className?: string }[] = [
-  {
-    name: 'Twitch',
-    logoSrc:
-      'https://commons.wikimedia.org/wiki/Special:Redirect/file/Twitch_logo_(wordmark_only).svg',
-  },
-  {
-    name: 'YouTube',
-    logoSrc:
-      'https://commons.wikimedia.org/wiki/Special:Redirect/file/YouTube_2024_(white_text).svg',
-  },
-  {
-    name: 'Kick',
-    logoSrc: 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Kick_logo.svg',
-  },
-  {
-    name: 'TikTok',
-    logoSrc: '/tiktok-logo-white-cropped.png',
-    className: 'h-8 max-w-36',
-  },
-] as const
-
+/** Integrações do farmerrr contadas numa frase grande, ao estilo do slideshow.sh. */
 export function EcosystemStrip() {
   return (
-    <section id="ecossistema" className="scroll-mt-20 bg-canvas py-8">
-      <Container className="grid gap-6 overflow-hidden lg:grid-cols-[240px_minmax(0,1fr)] lg:items-center">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-[-0.03em] text-fg sm:text-3xl">
-            O Ecossistema
-          </h2>
-        </div>
-
-        <div className="relative min-w-0 max-w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
-          <div className="ecosystem-marquee flex w-max items-center gap-4">
-            <LogoSet />
-            <LogoSet ariaHidden />
-          </div>
-        </div>
-      </Container>
+    <section id="ecossistema" aria-label="Integrações" className="scroll-mt-20 px-5 pt-12 pb-20 sm:px-6 sm:py-32">
+      <div className={cn(styles.statement, 'mx-auto max-w-[60rem] text-center')}>
+        <p className={styles.dimOut}>
+          Ainda contas visualizações{' '}
+          <span className={cn(styles.word, styles.red)}>
+            <Hand strokeWidth={2.5} />à mão
+          </span>
+          ? Ou pior, cresces às escuras.
+        </p>
+        <p className={styles.dim}>
+          Liga a tua{' '}
+          <PlatformSwap /> stream e nós tratamos do resto.
+        </p>
+        <p className={styles.dim}>
+          <span className={cn(styles.word, styles.blue)}>
+            <TikTokIcon />
+            Clips
+          </span>{' '}
+          contados{' '}
+          {/* O ponto fica sempre colado à etiqueta. */}
+          <span className="whitespace-nowrap">
+            <span className={cn(styles.word, styles.green)}>
+              <CircleCheck strokeWidth={2.5} />
+              automaticamente
+            </span>
+            .
+          </span>
+        </p>
+        <p className={styles.dim}>
+          Prémios por{' '}
+          <span className={cn(styles.word, styles.orange)}>
+            <Smartphone strokeWidth={2.5} />
+            MB WAY
+          </span>{' '}
+          ou cartão, processados pela{' '}
+          <span className={cn(styles.word, styles.violet)}>
+            <CreditCard strokeWidth={2.5} />
+            Stripe
+          </span>
+          .
+        </p>
+      </div>
     </section>
-  )
-}
-
-function LogoSet({ ariaHidden = false }: { ariaHidden?: boolean }) {
-  return (
-    <div aria-hidden={ariaHidden} className="flex items-center gap-4">
-      {PLATFORMS.map((platform) => {
-
-        return (
-          <div
-            key={platform.name}
-            className="flex h-16 w-44 shrink-0 items-center justify-center px-4"
-          >
-            <img
-              src={platform.logoSrc}
-              alt={platform.name}
-              width={128}
-              height={40}
-              draggable={false}
-              className={cn('w-auto object-contain', platform.className ?? 'h-8 max-w-32')}
-              decoding="async"
-            />
-          </div>
-        )
-      })}
-    </div>
   )
 }

@@ -11,12 +11,11 @@ export default function PricingPage() {
     <section className="py-20 sm:py-28">
       <Container>
         <div className="text-center">
-          <h1 className="text-3xl font-semibold tracking-[-0.02em] text-balance sm:text-4xl">
-            Tudo o que precisas. Num só plano.
+          <h1 className="text-4xl leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
+            Torna-te membro.
+            <br />
+            <span className="text-fg-subtle">Zero taxas.</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-lg text-fg-muted">
-            Sem complicações. Só tens de escolher como queres começar.
-          </p>
         </div>
 
         <PricingCards />

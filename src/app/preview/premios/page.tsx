@@ -9,7 +9,7 @@ import { PageReady } from '@/components/dashboard/page-ready'
 
 const demoPrize = (id: string, over: Partial<ClipperPrize>): ClipperPrize => ({
   id, payment_id: `payment-${id}`, clipper_profile_id: 'profile-1', participant_id: 'clipper-1', position: 1,
-  amount_cents: 47500, fee_cents: 2500, currency: 'EUR', status: 'available', stripe_transfer_id: null, last_error: null,
+  amount_cents: 47590, fee_cents: 2410, currency: 'EUR', status: 'available', stripe_transfer_id: null, last_error: null,
   transferred_at: null, created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z',
   title: 'Prémios de Outubro', leaderboardId: 'demo', leaderboardName: 'Batalha de Clippers', manual: false, ...over,
 })
@@ -46,17 +46,17 @@ export default async function PrizeDuePreviewPage({ searchParams }: { searchPara
       slug: leaderboard.slug, username: 'clipsdoluis', displayName: 'Clips do Luís', avatarUrl: clippers[0]?.avatarUrl ?? null,
       discord: 'clipsdoluis', email: 'luis@exemplo.com', needsReauth: false, banned: null,
       prizes: [demoPrize('outubro', {}),
-        demoPrize('setembro', { title: 'Prémios de Setembro', position: 2, amount_cents: 23750, fee_cents: 1250, status: 'paid' }),
+        demoPrize('setembro', { title: 'Prémios de Setembro', position: 2, amount_cents: 23690, fee_cents: 1310, status: 'paid' }),
         demoPrize('agosto', { title: 'Prémios de Agosto', position: 3, amount_cents: 10000, fee_cents: 0, status: 'paid', manual: true }),
-        demoPrize('julho', { title: 'Prémios de Julho', position: 1, amount_cents: 47500, fee_cents: 2500, status: 'paid' }),
-        demoPrize('junho', { title: 'Prémios de Junho', position: 2, amount_cents: 23750, fee_cents: 1250, status: 'paid' })],
+        demoPrize('julho', { title: 'Prémios de Julho', position: 1, amount_cents: 47590, fee_cents: 2410, status: 'paid' }),
+        demoPrize('junho', { title: 'Prémios de Junho', position: 2, amount_cents: 23690, fee_cents: 1310, status: 'paid' })],
       payoutAccount: { transfers_enabled: true, details_submitted: true },
     }} /> : undefined}
     periods={periods} periodKey={periods[0]} sort="views" demo isOwner={asOwner} clockTarget={asOwner ? undefined : new Date(Date.now() + 9 * 86400000 + 5 * 3600000).toISOString()}
     prizeDue={{ periodKey: '2026-10', periodName: 'Outubro', amountCents: winners.reduce((sum, w) => sum + w.amountCents, 0), winners, processing: processando === '1' }} />
     {popup === 'premio' && <PageReady param={[]} title="Prémio disponível" celebration="money"
       image="https://cdn.7tv.app/emote/01JV0DYKQZ8F4FJ7GPMM8RJP35/4x.gif"
-      description="Parabéns! 475 € prontos a levantar para o IBAN." action="Levantar 475 €" />}
+      description="Parabéns! 475,90 € prontos a levantar para o IBAN." action="Levantar 475,90 €" />}
     {popup === 'pago' && <PageReady param={[]} title="Prémios pagos" celebration="money"
       image="https://cdn.7tv.app/emote/01HRBKB9T000072EX513ZQ4552/4x.png"
       description="Os vencedores já podem levantar os prémios para o IBAN." action="Fechar" />}

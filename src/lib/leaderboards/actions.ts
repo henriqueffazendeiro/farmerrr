@@ -8,6 +8,8 @@ import { getMyCreator, getMyLeaderboard, getOwnedLeaderboard } from '@/lib/db/qu
 import { createAdminClient } from '@/lib/supabase/admin'
 import { slugify, validateSlug, slugProblemMessage } from '@/lib/slug'
 import { MAX_REWARD_POSITIONS, REWARD_POSITIONS } from './reward-positions'
+import { prizeProblem } from '@/lib/prizes/fees'
+import { duePrize } from '@/lib/prizes/payments'
 
 export type LeaderboardState = { error?: string; success?: boolean; slug?: string }
 
@@ -93,6 +95,9 @@ export async function createLeaderboardAction(
 
   const problem = validateSlug(parsed.data.slug)
   if (problem) return { error: slugProblemMessage(problem)! }
+  // Prémio total mínimo de 100 € e 10 € por lugar pago.
+  const prizeError = prizeProblem(readRewards(formData).map(reward => reward.amountCents ?? 0))
+  if (prizeError) return { error: prizeError }
 
   const startsAt = parsed.data.startsAt ?? new Date().toISOString()
   if (parsed.data.endsAt && Date.parse(parsed.data.endsAt) <= Date.parse(startsAt)) {
@@ -188,6 +193,18 @@ export async function updateLeaderboardAction(
   if (parsed.data.endsAt && Date.parse(parsed.data.endsAt) <= Date.parse(startsAt)) {
     return { error: 'A data de fim tem de ser depois do início.' }
   }
+  // A competição seguinte só avança depois de os prémios do mês que acabou serem entregues (pelo site ou diretamente).
+  const due = await duePrize(current).catch(() => null)
+  if (due && !due.processing) return { error: 'Entrega primeiro os prémios do mês que terminou para continuar.' }
+  // Prémios como ficam depois de guardar (as posições fora do formulário mantêm-se): mínimo de 100 € e 10 € por lugar.
+  const submitted = new Map(readRewards(formData).map(reward => [reward.position, reward.amountCents ?? 0]))
+  const { data: storedRewards } = await supabase.from('rewards').select('position,amount_cents').eq('leaderboard_id', id)
+  const finalPrizes = new Map((storedRewards ?? []).map(reward => [reward.position, reward.amount_cents ?? 0]))
+  for (const position of REWARD_POSITIONS) {
+    if (formData.has(`reward-${position}-amount`) && formData.has(`reward-${position}-label`)) finalPrizes.set(position, submitted.get(position) ?? 0)
+  }
+  const prizeError = prizeProblem([...finalPrizes.values()])
+  if (prizeError) return { error: prizeError }
   const supportsBlur = Object.prototype.hasOwnProperty.call(current, 'blur_rewards')
   if (!supportsBlur && formData.get('blurRewards') === 'true') {
     return { error: 'Ainda não é possível ocultar as quantias. Seleciona Mostrar quantia para guardar as restantes alterações.' }

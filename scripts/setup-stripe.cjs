@@ -1,9 +1,9 @@
 /**
  * Configura a conta Stripe do farmerrr (pode correr-se várias vezes; não duplica nada):
- *   - produto "farmerrr" com os preços mensal (25 €) e anual (200 €), IVA incluído;
- *   - portal do cliente (mudar de plano, trocar cartão, faturas, cancelar no fim do período);
+ *   - produto "farmerrr" com o preço da adesão de membro, anual (200 €), IVA incluído (a plataforma é gratuita);
+ *   - portal do cliente (trocar cartão, faturas, cancelar no fim do período);
  *   - webhook para <NEXT_PUBLIC_APP_URL>/api/stripe/webhook.
- * Escreve STRIPE_PRICE_MONTHLY, STRIPE_PRICE_YEARLY e STRIPE_WEBHOOK_SECRET no .env.local.
+ * Escreve STRIPE_PRICE_YEARLY e STRIPE_WEBHOOK_SECRET no .env.local.
  *
  * Uso: node scripts/setup-stripe.cjs [--app-url=https://farmerrr-woad.vercel.app]
  * Precisa de STRIPE_SECRET_KEY no .env.local (sk_test_… para testar, sk_live_… para produção).
@@ -66,9 +66,8 @@ function writeEnv(values) {
   product = product
     ?? await stripe.products.create({ name: 'farmerrr',
       metadata: { app: 'farmerrr' }, tax_code: 'txcd_10103001' });
-  const monthly = await price(product, 'farmerrr_monthly', 2500, 'month');
   const yearly = await price(product, 'farmerrr_yearly', 20000, 'year');
-  console.log(`Produto ${product.id} · mensal ${monthly.id} · anual ${yearly.id}`);
+  console.log(`Produto ${product.id} · anual ${yearly.id}`);
 
   const portal = {
     business_profile: { headline: 'farmerrr — gerir a subscrição', privacy_policy_url: `${appUrl}/legal/privacidade`, terms_of_service_url: `${appUrl}/legal/termos` },
@@ -78,8 +77,8 @@ function writeEnv(values) {
       payment_method_update: { enabled: true },
       customer_update: { enabled: true, allowed_updates: ['email', 'address', 'tax_id'] },
       subscription_cancel: { enabled: true, mode: 'at_period_end', cancellation_reason: { enabled: true, options: ['too_expensive', 'unused', 'missing_features', 'other'] } },
-      subscription_update: { enabled: true, default_allowed_updates: ['price'], proration_behavior: 'create_prorations',
-        products: [{ product: product.id, prices: [monthly.id, yearly.id] }] },
+      // Só há um plano (anual): não há para onde mudar.
+      subscription_update: { enabled: false },
     },
   };
   const current = (await stripe.billingPortal.configurations.list({ is_default: true, limit: 1 })).data[0];
@@ -104,7 +103,7 @@ function writeEnv(values) {
     console.log('Webhook Connect criado.');
   } catch (error) { console.warn(`Webhook Connect não criado (ativa o Connect no dashboard do Stripe): ${error.message}`); }
 
-  writeEnv({ STRIPE_PRICE_MONTHLY: monthly.id, STRIPE_PRICE_YEARLY: yearly.id, STRIPE_WEBHOOK_SECRET: webhook.secret,
+  writeEnv({ STRIPE_PRICE_YEARLY: yearly.id, STRIPE_WEBHOOK_SECRET: webhook.secret,
     ...(connectSecret ? { STRIPE_CONNECT_WEBHOOK_SECRET: connectSecret } : {}) });
-  console.log('Escrito no .env.local: STRIPE_PRICE_MONTHLY, STRIPE_PRICE_YEARLY, STRIPE_WEBHOOK_SECRET' + (connectSecret ? ', STRIPE_CONNECT_WEBHOOK_SECRET.' : '.'));
+  console.log('Escrito no .env.local: STRIPE_PRICE_YEARLY, STRIPE_WEBHOOK_SECRET' + (connectSecret ? ', STRIPE_CONNECT_WEBHOOK_SECRET.' : '.'));
 })().catch(error => { console.error('Falhou:', error.message); process.exit(1); });

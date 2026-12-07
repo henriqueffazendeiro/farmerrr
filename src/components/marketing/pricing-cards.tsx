@@ -1,144 +1,108 @@
-import { BarChart3, CircleCheck, CreditCard, LoaderCircle, PiggyBank, Sparkles, Star } from 'lucide-react'
-import { Button, ButtonLink } from '@/components/ui/button'
+'use client'
+
+import Link from 'next/link'
+import { useRef, type PointerEvent } from 'react'
+import { BadgePercent, Clapperboard, Link2, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import styles from './pricing-cards.module.css'
+import { RotatingWords } from './rotating-words'
+import hero from './hero.module.css'
 
-const MONTHLY_FEATURES = [
-  {
-    label: 'Competição em direto',
-    icon: BarChart3,
-    iconClassName: 'text-violet-400',
-  },
-  {
-    label: 'Prémios automáticos',
-    icon: CreditCard,
-    iconClassName: 'text-sky-600',
-  },
-  {
-    label: 'Ratings das tuas lives',
-    icon: Star,
-    iconClassName: 'text-amber-400',
-  },
-] as const
+// A plataforma é gratuita: o único plano é a adesão de membro (sem a taxa do farmerrr sobre os prémios).
+const PRICE = '200 €'
 
-const ANNUAL_FEATURES = [
-  {
-    label: 'Tudo do plano mensal',
-    icon: CircleCheck,
-    iconClassName: 'text-violet-400',
-  },
-] as const
+/** Vantagens exclusivas dos membros, a rodar no lado direito com o efeito do hero. */
+const PERKS: { label: string; icon: LucideIcon; color: string }[] = [
+  { label: '0% de taxa', icon: BadgePercent, color: '#4ade80' },
+  { label: 'Domínio próprio', icon: Link2, color: '#38bdf8' },
+  { label: 'farmerrr recap', icon: Clapperboard, color: '#fbbf24' },
+]
 
-// Sem borda no botão secundário (plano mensal).
-const noBorder = (variant: string) => variant === 'secondary' ? 'border-0' : ''
+const PERK_ITEMS = PERKS.map(({ label, icon: Icon, color }) => ({
+  id: label,
+  content: (
+    <span className="flex h-[1lh] items-center gap-[0.24em] whitespace-nowrap">
+      <Icon className="size-[0.84em] shrink-0" style={{ color }} strokeWidth={2.5} aria-hidden="true" />
+      {label}
+    </span>
+  ),
+}))
 
-const PLANS = [
-  {
-    id: 'monthly',
-    name: 'Plano mensal',
-    description: 'Perfeito para começar',
-    price: '25 €',
-    cadence: '/mês',
-    buttonVariant: 'secondary',
-    featured: false,
-    features: MONTHLY_FEATURES,
-    extra: {
-      label: 'farmerrr recap',
-      icon: Sparkles,
-      iconClassName: 'text-amber-300',
-      badge: 'A caminho',
-    },
-  },
-  {
-    id: 'yearly',
-    name: 'Plano anual',
-    description: 'Para fazeres disto parte da tua stream',
-    price: '200 €',
-    cadence: '/ano',
-    buttonVariant: 'primary',
-    featured: true,
-    features: ANNUAL_FEATURES,
-    extra: {
-      label: 'Poupa 100 € por ano',
-      icon: PiggyBank,
-      iconClassName: 'text-amber-300',
-    },
-  },
-] as const
+/** Cartão de aço que se inclina com o rato (réplica do cartão do slideshow.sh). */
+function MemberCard() {
+  const tiltRef = useRef<HTMLDivElement>(null)
 
-/**
- * Cartões de preços. Na página inicial o botão leva ao registo; na página de subscrição
- * (`checkout`) cada cartão é um formulário que abre o Checkout do Stripe com o plano escolhido.
- */
-export function PricingCards({ checkout, className }: { checkout?: { action: (form: FormData) => Promise<void>; next: string; label: string }; className?: string } = {}) {
+  // O rato é seguido em toda a área à volta do cartão, não só por cima dele.
+  function onMove(event: PointerEvent<HTMLDivElement>) {
+    const tilt = tiltRef.current
+    if (event.pointerType !== 'mouse' || !tilt) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+    const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height))
+    tilt.style.setProperty('--rx', `${((0.5 - py) * 22).toFixed(2)}deg`)
+    tilt.style.setProperty('--ry', `${((px - 0.5) * 30).toFixed(2)}deg`)
+    tilt.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`)
+    tilt.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`)
+    tilt.dataset.live = ''
+  }
+
+  function onLeave() {
+    const tilt = tiltRef.current
+    if (!tilt) return
+    tilt.removeAttribute('style')
+    delete tilt.dataset.live
+  }
+
   return (
-    <div className={cn('mx-auto mt-14 grid max-w-4xl items-stretch gap-6 lg:grid-cols-2', className)}>
-      {PLANS.map((plan) => (
-        <article
-          key={plan.name}
-          className={cn(
-            'flex h-full flex-col rounded-xs border bg-surface/80 p-6 sm:p-7',
-            plan.featured ? 'border-accent/35' : 'border-line bg-surface/50',
-          )}
-        >
-          <div>
-            <h3 className="text-xl font-semibold tracking-tight text-fg">{plan.name}</h3>
-            <p className="mt-2 min-h-10 text-sm leading-5 text-fg-muted">{plan.description}</p>
-          </div>
+    <div className={cn(styles.stage, 'min-w-0 px-2 py-8 sm:px-8 lg:py-16')} onPointerMove={onMove} onPointerLeave={onLeave}>
+      <div ref={tiltRef} className={cn(styles.tilt, 'flex w-full justify-center')}>
+        <div className={cn(styles.steel, styles.sheen, 'relative flex aspect-[1.586] w-full max-w-[27rem] flex-col overflow-hidden rounded-[22px] p-5 text-left [container-type:inline-size] sm:p-7')}>
+          <span className={styles.glare} />
+          <p className={cn(styles.engraved, 'relative flex items-center gap-2 text-[15px] font-medium')}>
+            farmerrr
+            <span className="ml-auto rounded-full px-2.5 py-1 text-[12px] leading-none shadow-[inset_0_0_0_1px_rgb(0_0_0/0.16),0_1px_0_rgb(255_255_255/0.8)]">Anual</span>
+          </p>
+          <p className={cn(styles.engraved, 'relative mt-auto flex items-baseline gap-[2.5cqw]')}>
+            <span className="nums text-[19cqw] leading-[0.85] font-medium tracking-[-0.06em]">{PRICE}</span>
+            <span className="text-[4.4cqw] opacity-55">/ano</span>
+          </p>
+          <p className={cn(styles.engraved, 'relative mt-[5cqw] font-mono text-[3.7cqw] tracking-[0.05em]')}>FRMR-0TXA-MEMB-RO26-A1VE</p>
+          <p className={cn(styles.engraved, 'relative mt-1 text-[12px] opacity-55')}>Membro · 0% de taxa nos prémios</p>
+        </div>
+      </div>
+    </div>
+  )
+}
 
-          <div className="mt-6 flex items-baseline gap-2">
-            <span className="nums text-5xl font-semibold tracking-[-0.03em]">{plan.price}</span>
-            <span className="text-sm text-fg-subtle">{plan.cadence}</span>
-          </div>
+/** Secção de preço ao estilo "cartão de membro": cartão metálico, vantagens a deslizar, comparação de taxas e botão. */
+export function PricingCards({ className }: { className?: string } = {}) {
+  return (
+    <div className={cn(styles.tile, 'mx-auto mt-14 max-w-[1080px]', className)}>
+      <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
+        <MemberCard />
 
-          <div className="mt-7 border-t border-line" />
+        <div className="text-center md:text-left">
+          <p className="text-sm font-medium tracking-[0.14em] text-fg-subtle uppercase">Como membro</p>
+          <p className="mt-3 text-[clamp(1.75rem,2vw+1.2rem,3rem)] leading-[1.16] font-semibold tracking-[-0.035em]">
+            <span className="sr-only">{PERKS.map((perk) => perk.label).join(', ')}</span>
+            <RotatingWords items={PERK_ITEMS} align="start" className="max-md:[&>span:last-child]:justify-self-center" />
+          </p>
+        </div>
+      </div>
 
-          <ul className="min-h-[148px] py-5">
-            {plan.features.map(({ label, icon: Icon, iconClassName }) => (
-              <li key={label} className="flex items-center gap-3 py-2 text-sm">
-                <Icon className={cn('h-4 w-4 shrink-0', iconClassName)} strokeWidth={2.25} />
-                <span className="text-fg-muted">{label}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="border-t border-line" />
-
-          <div className="flex items-center gap-3 py-5 text-sm">
-            <plan.extra.icon
-              className={cn('h-4 w-4 shrink-0', plan.extra.iconClassName)}
-              strokeWidth={2.25}
-            />
-            <span className="font-medium text-fg">{plan.extra.label}</span>
-            {'badge' in plan.extra ? (
-              <span className="ml-auto inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xs bg-[#dcf7cd] px-2 text-[11px] leading-none font-semibold text-[#6f995d]">
-                {/* Corta o espaço acima/abaixo das letras para ficarem centradas igual em todos os aparelhos. */}
-                <span className="[text-box:trim-both_cap_alphabetic]">{plan.extra.badge}</span>
-                <LoaderCircle aria-hidden="true" strokeWidth={3} className="h-3 w-3 motion-safe:[animation:spin_2s_linear_infinite]" />
-              </span>
-            ) : null}
-          </div>
-
-          <div className="border-t border-line" />
-
-          {checkout ? (
-            <form action={checkout.action} className="mt-6">
-              <input type="hidden" name="plan" value={plan.id} />
-              <input type="hidden" name="next" value={checkout.next} />
-              <Button type="submit" size="lg" variant={plan.buttonVariant} className={cn('w-full', noBorder(plan.buttonVariant))}>{checkout.label}</Button>
-            </form>
-          ) : (
-            <ButtonLink
-              // O plano escolhido segue até ao Checkout do Stripe (registo → assistente → pagamento).
-              href={`/entrar?seguinte=${encodeURIComponent(plan.id === 'yearly' ? '/dashboard/novo?plano=anual' : '/dashboard/novo')}`}
-              size="lg"
-              variant={plan.buttonVariant}
-              className={cn('mt-6 w-full', noBorder(plan.buttonVariant))}
-            >
-              Começar
-            </ButtonLink>
-          )}
-        </article>
-      ))}
+      <div className="mx-auto mt-10 max-w-lg text-center">
+        <div className="mx-auto w-full sm:max-w-xs">
+          <Link
+            // Registo (ou sessão) → Checkout do Stripe do plano anual.
+            href={`/entrar?seguinte=${encodeURIComponent('/dashboard/subscricao')}`}
+            // Mesmo botão (bordas e brilho) do "Tornar-me membro" do hero.
+            className={cn(hero.btn, hero.rainbow, 'w-full')}
+          >
+            <span>Tornar-me membro · {PRICE}</span>
+          </Link>
+        </div>
+        <p className="relative z-[1] mt-4 text-xs text-fg-subtle">Pagamento pelo Stripe. Renova todos os anos. O farmerrr continua grátis para todos.</p>
+      </div>
     </div>
   )
 }

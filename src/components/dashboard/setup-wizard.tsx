@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2 } from 'lucide-react'
@@ -11,14 +11,14 @@ import { normalizeStreamChannel } from '@/lib/streams/public-input'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { MAX_REWARD_POSITIONS } from '@/lib/leaderboards/reward-positions'
+import { prizeProblem } from '@/lib/prizes/fees'
 import styles from './setup-wizard.module.css'
 
 type Step = 'rewards' | 'platform' | 'account'
 const DRAFT_KEY = 'onboarding-draft'
-/** `plan`: o plano escolhido na página inicial (?plano=anual), usado no Checkout do Stripe. */
-type Props = { initialPlatform?: StreamPlatform; initialChannel?: string; previewSlug?: string; plan?: 'monthly' | 'yearly' }
+type Props = { initialPlatform?: StreamPlatform; initialChannel?: string; previewSlug?: string }
 
-export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug, plan = 'monthly' }: Props) {
+export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug }: Props) {
   const router = useRouter()
   const [step, setStep] = useState<Step>('rewards')
   const [platform, setPlatform] = useState<StreamPlatform | null>(initialPlatform ?? null)
@@ -34,21 +34,6 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug,
   const steps: Step[] = ['rewards', 'platform', 'account']
   const index = steps.indexOf(step)
   const progress = ((index + 1) / steps.length) * 100
-  // Voltou do pagamento sem pagar (ou o pagamento passou mas a página não foi criada): repõe as respostas
-  // e abre no último passo, para só ter de carregar outra vez em "Continuar".
-  useEffect(() => {
-    const status = new URLSearchParams(window.location.search).get('pagamento')
-    if (!status) return
-    try {
-      const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null')
-      if (draft) {
-        setPlatform(draft.platform); setAccount(draft.account)
-        setRewardAmounts(draft.rewardAmounts); setSkipRewards(draft.skipRewards); setStep('account')
-      }
-    } catch { /* Storage may be disabled. */ }
-    setError(status === 'pago' ? 'O pagamento ficou concluído, mas não foi possível criar a página. Carrega em continuar para tentar outra vez.'
-      : 'O pagamento foi cancelado. A tua página só é criada depois de concluíres o pagamento.')
-  }, [])
   function go(next: Step) {
     setDirection(steps.indexOf(next) > index ? 1 : -1)
     setError(''); setStep(next)
@@ -58,7 +43,12 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug,
     event.preventDefault()
     if (pending) return
     setError('')
-    if (step === 'rewards') { setSkipRewards(false); return go('platform') }
+    if (step === 'rewards') {
+      // Prémio total mínimo de 100 € e 10 € por lugar pago (o servidor confirma outra vez).
+      const problem = prizeProblem(rewardAmounts.map(amount => Number(amount) > 0 ? Math.round(Number(amount) * 100) : 0))
+      if (problem) { setError(problem); return }
+      setSkipRewards(false); return go('platform')
+    }
     if (step === 'platform') { if (platform) go('account'); return }
     if (step !== 'account' || !platform) return
     try { normalizeStreamChannel(platform, account) } catch (e) { setError(e instanceof Error ? e.message : 'Confirma a conta.'); return }
@@ -72,13 +62,7 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         startsAt: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
         endsAt: null,
-      }, plan)
-      // Pagamento primeiro (página externa do Stripe): a página só é criada depois de pagar.
-      // As respostas ficam guardadas neste browser para não se perderem se a pessoa voltar atrás.
-      if (result.next) {
-        try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ platform, account, rewardAmounts, skipRewards })) } catch { /* Storage may be disabled. */ }
-        window.location.assign(result.next); return
-      }
+      })
       if (!result.slug) { setError(result.error ?? 'Não foi possível criar a página.'); return }
       try {
         sessionStorage.removeItem(DRAFT_KEY)

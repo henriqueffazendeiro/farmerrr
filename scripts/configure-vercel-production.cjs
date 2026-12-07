@@ -20,7 +20,7 @@ for (const name of ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY',
   values[name] = process.env[name];
 }
 for (const name of ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET', 'YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET', 'YOUTUBE_API_KEY', 'KICK_CLIENT_ID', 'KICK_CLIENT_SECRET', 'NEXT_PUBLIC_GOOGLE_AUTH',
-  'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_CONNECT_WEBHOOK_SECRET', 'STRIPE_PRICE_MONTHLY', 'STRIPE_PRICE_YEARLY']) {
+  'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_CONNECT_WEBHOOK_SECRET', 'STRIPE_PRICE_YEARLY']) {
   if (process.env[name]) values[name] = process.env[name].trim();
 }
 // Produção só com credenciais reais: chaves sandbox do TikTok começam por "sb", as de teste do Stripe por "sk_test_".

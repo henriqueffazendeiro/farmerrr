@@ -1,7 +1,7 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { publicEnv } from '@/lib/config/env'
-import { FREE_DAYS, getSubscription, isStaleStripeId, priceFor, stripe, type Plan } from './stripe'
+import { getSubscription, isStaleStripeId, stripe, yearlyPrice } from './stripe'
 
 const appUrl = () => (publicEnv.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '')
 /** Só caminhos internos (evita redirecionar para outro site). */
@@ -34,34 +34,19 @@ async function customerFor(profileId: string, email: string | undefined) {
   return customer.id
 }
 
-/** Ainda tem direito aos dias grátis? Não, se já houve alguma subscrição — no nosso registo ou no Stripe (em qualquer estado). */
-export async function freeDaysAvailable(knownSubscriptionId: string | null, customerId: string) {
-  if (knownSubscriptionId) return false
-  const previous = await stripe().subscriptions.list({ customer: customerId, status: 'all', limit: 1 })
-  return previous.data.length === 0
-}
-
 /**
- * URL do Checkout do Stripe. Na primeira subscrição, os primeiros FREE_DAYS dias são grátis: a faturação só começa
- * mais tarde (billing_cycle_anchor) — o Stripe mostra "0 € hoje" em vez de um título "X dias grátis".
- * No plano mensal, o Checkout oferece mudar para o anual (upsell configurado no preço, no dashboard do Stripe).
+ * URL do Checkout do Stripe para a adesão de membro (plano anual).
  * `next`: para onde voltar depois de pagar. `cancel`: para onde voltar se desistir.
- * `metadata`: guardado no Checkout (as respostas do assistente, para criar a página depois do pagamento).
  */
-export async function checkoutUrl({ userId, email, plan, next, cancel, metadata }: { userId: string; email?: string; plan: Plan; next: string; cancel: string; metadata?: Record<string, string> }) {
+export async function checkoutUrl({ userId, email, next, cancel }: { userId: string; email?: string; next: string; cancel: string }) {
   const customer = await customerFor(userId, email)
-  const current = await getSubscription(userId)
-  // Os dias grátis são só uma vez por conta: quem já teve uma subscrição paga desde o primeiro dia.
-  // Confirma-se também no próprio Stripe (fonte de verdade), para o caso de o nosso registo se ter perdido.
-  const free = await freeDaysAvailable(current?.stripe_subscription_id ?? null, customer)
   const session = await stripe().checkout.sessions.create({
-    mode: 'subscription', customer, client_reference_id: userId, locale: 'pt', metadata,
+    mode: 'subscription', customer, client_reference_id: userId, locale: 'pt',
     // Sempre em euros: sem isto o Stripe converte para a moeda local do IP (ex.: libras no Reino Unido).
     adaptive_pricing: { enabled: false },
-    line_items: [{ price: priceFor(plan), quantity: 1 }],
+    line_items: [{ price: yearlyPrice(), quantity: 1 }],
     payment_method_collection: 'always',
-    subscription_data: { metadata: { profile_id: userId },
-      ...(free ? { billing_cycle_anchor: Math.floor(Date.now() / 1000) + FREE_DAYS * 86400, proration_behavior: 'none' as const } : {}) },
+    subscription_data: { metadata: { profile_id: userId } },
     success_url: `${appUrl()}/api/stripe/retorno?session_id={CHECKOUT_SESSION_ID}&seguinte=${encodeURIComponent(next)}`,
     cancel_url: `${appUrl()}${cancel}`,
   })

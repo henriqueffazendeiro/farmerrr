@@ -8,12 +8,13 @@ import { Avatar } from '@/components/ui/avatar'
 import { SettingsDrawer } from '@/components/dashboard/settings-drawer'
 import { money } from '@/lib/format'
 import { markPrizesManualAction, payPrizesAction } from '@/lib/prizes/actions'
-import type { DuePrize } from '@/lib/prizes/model'
+import { prizeFees, type DuePrize } from '@/lib/prizes/model'
+import { PRIZE_FEES, percentLabel } from '@/lib/prizes/fees'
 import summary from '@/components/leaderboard/competition-summary.module.css'
 
-function SubmitButton({ children, pendingLabel }: { children: ReactNode; pendingLabel: string }) {
+function SubmitButton({ children, pendingLabel, disabled = false }: { children: ReactNode; pendingLabel: string; disabled?: boolean }) {
   const { pending } = useFormStatus()
-  return <Button type="submit" variant="secondary" disabled={pending} className="w-full border-0">{pending ? pendingLabel : children}</Button>
+  return <Button type="submit" variant="secondary" disabled={pending || disabled} className="w-full border-0">{pending ? pendingLabel : children}</Button>
 }
 
 function Hidden({ prize, leaderboardId, returnTo }: { prize: DuePrize; leaderboardId: string; returnTo: string }) {
@@ -34,19 +35,26 @@ function Option({ title, text, details, children }: { title: string; text: strin
   </section>
 }
 
-/** As duas formas de entregar os prémios: pelo site (automático) ou diretamente aos clippers (manual). */
-function DeliveryOptions({ prize, leaderboardId, returnTo }: { prize: DuePrize; leaderboardId: string; returnTo: string }) {
+/**
+ * As duas formas de entregar os prémios: pelo site (automático, a taxa e os custos do Stripe saem dos prémios)
+ * ou diretamente aos clippers (manual, o streamer paga só a taxa do farmerrr).
+ */
+function DeliveryOptions({ prize, leaderboardId, returnTo, member }: { prize: DuePrize; leaderboardId: string; returnTo: string; member: boolean }) {
   const amount = money(prize.amountCents)
+  const fees = prize.fees ?? prizeFees(prize.amountCents, prize.winners.map(winner => winner.amountCents), member)
+  const perWinner = money(PRIZE_FEES.perWinnerCents)
+  const manualFee = money(fees.manualFeeCents)
   return <div className="flex flex-col">
     <section aria-label="Vencedores">
       <ul className="divide-y divide-line/50 text-sm">
-        {prize.winners.map(winner => <li key={winner.position} className="flex items-center gap-3 py-2.5">
+        {prize.winners.map((winner, index) => <li key={winner.position} className="flex items-center gap-3 py-2.5">
           <Avatar src={winner.avatarUrl} name={winner.name} size="sm" className="h-[33px] w-[33px] rounded-[var(--radius-ui)] border-0 bg-[#242429]" />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{winner.name}</span>
-            {(winner.username || winner.discord) && <span className="block truncate text-xs text-fg-subtle">
-              {[winner.username && `@${winner.username}`, winner.discord && `Discord: ${winner.discord}`].filter(Boolean).join(' · ')}
-            </span>}
+            <span className="block truncate text-xs text-fg-subtle">
+              {[winner.username && `@${winner.username}`, winner.discord && `Discord: ${winner.discord}`,
+                fees.automatic && fees.netCents[index] != null && `recebe ${money(fees.netCents[index])} pelo site`].filter(Boolean).join(' · ')}
+            </span>
           </span>
           <span className="nums shrink-0 font-medium">{money(winner.amountCents)}</span>
         </li>)}
@@ -61,17 +69,21 @@ function DeliveryOptions({ prize, leaderboardId, returnTo }: { prize: DuePrize; 
 
     <div className="mt-6 space-y-3">
       <Option title="Automático" text="Pagamento único no site. Cada clipper levanta o prémio para o IBAN."
-        details="Cartão, MB Way ou Multibanco · taxa de 5%">
+        details={!fees.automatic ? 'Disponível para prémios a partir de 100 €, com pelo menos 10 € por lugar'
+          : fees.member ? `Cartão, MB Way ou Multibanco · sem taxa farmerrr · custos do Stripe (${percentLabel(fees.percent)} + ${perWinner} por vencedor) descontados dos prémios`
+          : `Cartão, MB Way ou Multibanco · taxa de ${percentLabel(fees.percent)} + ${perWinner} por vencedor, descontadas dos prémios`}>
         <form action={payPrizesAction}>
           <Hidden prize={prize} leaderboardId={leaderboardId} returnTo={returnTo} />
-          <SubmitButton pendingLabel="A abrir pagamento…">Pagar {amount}</SubmitButton>
+          <SubmitButton pendingLabel="A abrir pagamento…" disabled={!fees.automatic}>Pagar {amount}</SubmitButton>
         </form>
       </Option>
       <Option title="Manual" text="Pagamento feito diretamente a cada clipper, registado depois como entregue."
-        details="MB Way ou transferência · sem taxas">
+        details={fees.manualFeeCents > 0 ? `MB Way ou transferência · taxa farmerrr de ${manualFee} (${percentLabel(fees.percent)}), paga pelo Stripe` : 'MB Way ou transferência · sem taxas'}>
         <form action={markPrizesManualAction}>
           <Hidden prize={prize} leaderboardId={leaderboardId} returnTo={returnTo} />
-          <SubmitButton pendingLabel="A guardar…">Marcar como pago</SubmitButton>
+          {fees.manualFeeCents > 0
+            ? <SubmitButton pendingLabel="A abrir pagamento…">Pagar taxa {manualFee}</SubmitButton>
+            : <SubmitButton pendingLabel="A guardar…">Marcar como pago</SubmitButton>}
         </form>
       </Option>
     </div>
@@ -82,9 +94,12 @@ function DeliveryOptions({ prize, leaderboardId, returnTo }: { prize: DuePrize; 
 /**
  * O mês acabou e os prémios ainda não foram entregues (só o dono vê). O retângulo inteiro é clicável e abre o painel
  * com as duas opções. Mesmo estilo do "Pronto para começar?" da página inicial (estrelas, sem caixa, texto ao centro).
+ * `required`: o período já fechou no servidor — o painel abre sozinho e não se fecha até o streamer escolher uma opção
+ * (a competição seguinte só avança depois disso).
  */
-export function PrizeDueBanner({ prize, leaderboardId, returnTo }: { prize: DuePrize; leaderboardId: string; returnTo: string }) {
-  const [open, setOpen] = useState(false)
+export function PrizeDueBanner({ prize, leaderboardId, returnTo, member = false, required = false }: { prize: DuePrize; leaderboardId: string; returnTo: string; member?: boolean; required?: boolean }) {
+  const [opened, setOpen] = useState(false)
+  const open = opened || required
   // Pago por Multibanco, à espera da referência: só informa (não deixa pagar outra vez).
   if (prize.processing) return <div className={`${summary.prizeDue} ${summary.prizeDueStatic}`} role="status">
     <Hyperspace className={summary.prizeDueSpace} starCount={260} />
@@ -101,8 +116,8 @@ export function PrizeDueBanner({ prize, leaderboardId, returnTo }: { prize: DueP
         <span className={summary.prizeDueText}>{prize.winners.length} {prize.winners.length === 1 ? 'vencedor' : 'vencedores'} do mês.</span>
       </span>
     </button>
-    {open && <SettingsDrawer title="Entregar prémios" closeLabel="Fechar" onClose={() => setOpen(false)} fill>
-      <DeliveryOptions prize={prize} leaderboardId={leaderboardId} returnTo={returnTo} />
+    {open && <SettingsDrawer title="Entregar prémios" closeLabel="Fechar" onClose={() => setOpen(false)} fill dismissible={!required}>
+      <DeliveryOptions prize={prize} leaderboardId={leaderboardId} returnTo={returnTo} member={member} />
     </SettingsDrawer>}
   </>
 }

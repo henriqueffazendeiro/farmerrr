@@ -1,17 +1,24 @@
 import { ALL_TIME } from '@/lib/period'
 
-/**
- * Comissão da plataforma, tirada à parte de cada clipper: o streamer paga exatamente os prémios (600 €),
- * um prémio de 300 € chega ao clipper como 285 €. A taxa do Stripe sai destes 5%.
- */
-export const PLATFORM_FEE_RATE = 0.05
-export const feeFor = (prizeCents: number) => Math.round(prizeCents * PLATFORM_FEE_RATE)
-export const netOf = (prizeCents: number) => prizeCents - feeFor(prizeCents)
+import { automaticAllowed, manualFeeCents, prizeBreakdown } from './fees'
 
 /** Prémios do último período fechado que o streamer ainda não entregou (o retângulo "Entregar prémios"). */
 export type DueWinner = { position: number; name: string; username: string | null; discord?: string | null; avatarUrl: string | null; amountCents: number }
-/** processing: já foi pago por Multibanco e falta a referência ser paga (não se pode pagar outra vez). */
-export type DuePrize = { periodKey: string; periodName: string; amountCents: number; winners: DueWinner[]; processing?: boolean }
+/**
+ * processing: já foi pago por Multibanco e falta a referência ser paga (não se pode pagar outra vez).
+ * fees: a taxa deste período (ver prizeFees); sem ela (ex.: simulação), calcula-se a partir dos vencedores.
+ */
+export type DuePrize = { periodKey: string; periodName: string; amountCents: number; winners: DueWinner[]; processing?: boolean; fees?: PrizeFees }
+
+/** Taxa de um período: percentagem, o que cada vencedor recebe pela plataforma e a taxa da entrega direta. */
+export type PrizeFees = { percent: number; netCents: number[]; manualFeeCents: number; automatic: boolean; member: boolean }
+
+/** `poolCents`: o prémio total do mês (todos os lugares definidos), que fixa a percentagem. */
+export function prizeFees(poolCents: number, prizesCents: number[], member: boolean): PrizeFees {
+  const { percent, places } = prizeBreakdown(poolCents, prizesCents, { member })
+  return { percent, member, netCents: places.map(place => place.netCents), automatic: automaticAllowed(poolCents, prizesCents),
+    manualFeeCents: manualFeeCents(poolCents, prizesCents, { member }) }
+}
 
 export type PrizeShare = { position: number; amountCents: number; participantId: string; clipperProfileId: string }
 
