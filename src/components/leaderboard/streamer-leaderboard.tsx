@@ -384,7 +384,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           {/* Membros (adesão anual): selo de verificado no canto superior direito da foto, que fica recortada à volta dele. */}
           <Link href={`/${lb.slug}`} aria-label={name} className={`inline-flex shrink-0 ${verified ? styles.avatarVerified : ''}`}>
             <Portrait src={avatar} name={name} />
-            {verified && <BadgeCheck strokeWidth={2.25} className={styles.verified} aria-label="Membro verificado" role="img" />}
+            {verified && <span className={styles.verified} role="img" aria-label="Membro" data-tip="Membro"><BadgeCheck strokeWidth={2.25} aria-hidden="true" /></span>}
           </Link>
           <div>
             <Link href={`/${lb.slug}`}><strong>{name}</strong></Link>

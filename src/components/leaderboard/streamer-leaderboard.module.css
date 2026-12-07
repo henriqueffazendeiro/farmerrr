@@ -186,4 +186,9 @@
   -webkit-mask: radial-gradient(circle calc(var(--badge) / 2 + var(--badge-gap)) at calc(100% - var(--badge-at)) var(--badge-at), transparent 97%, #000 100%);
   mask: radial-gradient(circle calc(var(--badge) / 2 + var(--badge-gap)) at calc(100% - var(--badge-at)) var(--badge-at), transparent 97%, #000 100%);
 }
-.verified { position: absolute; top: calc(var(--badge-at) - var(--badge) / 2); right: calc(var(--badge-at) - var(--badge) / 2); width: var(--badge); height: var(--badge); fill: var(--color-accent); color: var(--color-canvas); transform: scale(var(--badge-scale)); }
+.verified { position: absolute; z-index: 60; top: calc(var(--badge-at) - var(--badge) / 2); right: calc(var(--badge-at) - var(--badge) / 2); width: var(--badge); height: var(--badge); }
+.verified svg { display: block; width: 100%; height: 100%; fill: var(--color-accent); color: var(--color-canvas); transform: scale(var(--badge-scale)); }
+/* Ao passar o rato: "Membro" à direita do selo, à frente de tudo. */
+.verified::after { content: attr(data-tip); position: absolute; z-index: 60; top: 50%; left: calc(100% + 6px); padding: 4px 8px; border-radius: var(--radius-ui); background: #26262b; color: #fff;
+  font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; opacity: 0; transform: translate(-2px, -50%); transition: opacity .15s, transform .15s; pointer-events: none; }
+.verified:hover::after { opacity: 1; transform: translate(0, -50%); }
