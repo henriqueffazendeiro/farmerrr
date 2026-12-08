@@ -6,6 +6,7 @@ import { availablePeriods } from '@/lib/period'
 import { ClipperSettingsView } from '@/components/clipper/clipper-settings'
 import type { ClipperPrize } from '@/lib/prizes/payouts'
 import { PageReady } from '@/components/dashboard/page-ready'
+import { ClipperPrizesView, ClipperWithdrawButton } from '@/components/prizes/clipper-prizes'
 
 const demoPrize = (id: string, over: Partial<ClipperPrize>): ClipperPrize => ({
   id, payment_id: `payment-${id}`, clipper_profile_id: 'profile-1', participant_id: 'clipper-1', position: 1,
@@ -19,6 +20,7 @@ export const metadata: Metadata = { title: 'Pré-visualizar entregar prémios', 
 /**
  * Só em desenvolvimento: o que o dono vê no lugar do contador quando o mês acaba e os prémios estão por entregar.
  * ?como=clipper → vista por um clipper que já participa (definições do clipper no lugar do "Participar").
+ * ?como=clipper&pagina=premios → a página Prémios desse clipper (lugar no mês e os ganhos).
  * ?como=visitante → vista por quem ainda não participa (com "Participar").
  * ?como=clipper&popup=premio → o pop-up "Prémio disponível" (o botão só fecha).
  * ?popup=pago → o pop-up "Prémios pagos" que o dono vê ao voltar do pagamento.
@@ -40,18 +42,22 @@ export default async function PrizeDuePreviewPage({ searchParams }: { searchPara
     const clipper = clippers.find(c => c.rank === reward.position)!
     return { position: reward.position, name: clipper.displayName, username: clipper.username, avatarUrl: clipper.avatarUrl, amountCents: reward.amount_cents ?? 0 }
   })
+  const clipperPrizes = [demoPrize('outubro', {}),
+    demoPrize('setembro', { title: 'Prémios de Setembro', position: 2, amount_cents: 23690, fee_cents: 1310, status: 'paid' }),
+    demoPrize('agosto', { title: 'Prémios de Agosto', position: 3, amount_cents: 10000, fee_cents: 0, status: 'paid', manual: true }),
+    demoPrize('julho', { title: 'Prémios de Julho', position: 1, amount_cents: 47590, fee_cents: 2410, status: 'paid' }),
+    demoPrize('junho', { title: 'Prémios de Junho', position: 2, amount_cents: 23690, fee_cents: 1310, status: 'paid' })]
+  const payoutAccount = { transfers_enabled: true, details_submitted: true }
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={demoCreator()} clippers={clippers} rewards={rewards}
     totals={totals}
     clipperSettings={como === 'clipper' ? <ClipperSettingsView preview data={{
       slug: leaderboard.slug, participantId: clippers[0]?.participantId ?? 'preview', username: 'clipsdoluis', displayName: 'Clips do Luís', avatarUrl: clippers[0]?.avatarUrl ?? null,
       discord: 'clipsdoluis', email: 'luis@exemplo.com', needsReauth: false, banned: null,
-      prizes: [demoPrize('outubro', {}),
-        demoPrize('setembro', { title: 'Prémios de Setembro', position: 2, amount_cents: 23690, fee_cents: 1310, status: 'paid' }),
-        demoPrize('agosto', { title: 'Prémios de Agosto', position: 3, amount_cents: 10000, fee_cents: 0, status: 'paid', manual: true }),
-        demoPrize('julho', { title: 'Prémios de Julho', position: 1, amount_cents: 47590, fee_cents: 2410, status: 'paid' }),
-        demoPrize('junho', { title: 'Prémios de Junho', position: 2, amount_cents: 23690, fee_cents: 1310, status: 'paid' })],
-      payoutAccount: { transfers_enabled: true, details_submitted: true },
-    }} /> : undefined}
+      prizes: clipperPrizes, payoutAccount,
+    }} showPrizes={false} showSignOut={false} /> : undefined}
+    earningsContent={como === 'clipper' ? <ClipperPrizesView preview withdraw={false} prizes={clipperPrizes} account={payoutAccount} slug={leaderboard.slug} /> : undefined}
+    withdrawContent={como === 'clipper' ? <ClipperWithdrawButton preview prizes={clipperPrizes} account={payoutAccount} slug={leaderboard.slug} /> : undefined}
+    signedIn={como === 'clipper' || asOwner} clipperParticipantId={como === 'clipper' ? clippers[0]?.participantId : undefined}
     periods={periods} periodKey={periods[0]} sort="views" demo isOwner={asOwner} clockTarget={asOwner ? undefined : new Date(Date.now() + 9 * 86400000 + 5 * 3600000).toISOString()}
     prizeDue={{ periodKey: '2026-10', periodName: 'Outubro', amountCents: winners.reduce((sum, w) => sum + w.amountCents, 0), winners, processing: processando === '1' }} />
     {popup === 'premio' && <PageReady param={[]} title="Prémio disponível" celebration="money"

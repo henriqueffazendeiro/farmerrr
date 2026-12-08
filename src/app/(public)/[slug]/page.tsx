@@ -15,7 +15,7 @@ import { creatorIsMember } from '@/lib/billing/stripe'
 import { duePrize, paidPrizeMonths, upcomingPrize } from '@/lib/prizes/payments'
 import { StreamerPaidView } from '@/components/prizes/streamer-paid'
 import { ClipperSettingsView, clipperSettingsData } from '@/components/clipper/clipper-settings'
-import { ClipperPrizesView, prizeNotices } from '@/components/prizes/clipper-prizes'
+import { ClipperPrizesView, ClipperWithdrawButton, prizeNotices } from '@/components/prizes/clipper-prizes'
 import { streamerPrizeNotices } from '@/components/prizes/streamer-prizes'
 import { withdrawPrizesAction } from '@/lib/prizes/actions'
 import { money } from '@/lib/format'
@@ -137,7 +137,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   // Painel "Ganhos" do clipper (ícone de dinheiro), separado da Conta.
   const clipperEarnings = clipperData?.prizes && !banned ? <div>
     {clipperNotice && <p role="status" className="mb-3 text-sm">{prizeNotices[clipperNotice]}</p>}
-    <ClipperPrizesView prizes={clipperData.prizes} account={clipperData.payoutAccount} slug={slug} />
+    <ClipperPrizesView prizes={clipperData.prizes} account={clipperData.payoutAccount} slug={slug} withdraw={false} />
   </div> : undefined
   const showPrizeReady = !banned && availableCents > 0 && !premios && entrou !== '1'
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member}
@@ -145,7 +145,8 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} showPrizes={false} showSignOut={false} /> : undefined}
     embedded={embed === '1'} signedIn={signedIn} verified={member || sandbox} clipperParticipantId={clipperData?.participantId}
     paidContent={isOwner ? <StreamerPaidView months={paidMonths} /> : undefined}
-    earningsContent={clipperEarnings} earningsOpen={clipperEarnings != null && clipperNotice != null}
+    earningsContent={clipperEarnings}
+    withdrawContent={clipperData?.prizes && !banned ? <ClipperWithdrawButton prizes={clipperData.prizes} account={clipperData.payoutAccount} slug={slug} /> : undefined} earningsOpen={clipperEarnings != null && clipperNotice != null}
     settingsOpen={isOwner && ownerNotice != null}
     clippers={clippers} totals={totals} rewards={rewards}
     periods={periods} periodKey={periodKey}

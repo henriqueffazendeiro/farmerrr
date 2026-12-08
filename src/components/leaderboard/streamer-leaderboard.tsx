@@ -84,6 +84,8 @@ type Props = {
   paidContent?: ReactNode
   /** Painel "Ganhos" do clipper. */
   earningsContent?: ReactNode
+  /** Clipper: o botão "Levantar", dentro do cartão do mês na página Prémios. */
+  withdrawContent?: ReactNode
   /** Abre os Ganhos logo ao carregar (ex.: depois de levantar). */
   earningsOpen?: boolean
 }
@@ -215,7 +217,7 @@ function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => voi
   </div>
 }
 
-export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, paidContent, earningsContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false, clipperParticipantId, verified = false }: Props) {
+export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, paidContent, earningsContent, withdrawContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false, clipperParticipantId, verified = false }: Props) {
   // ?embed=1 só vem na primeira visita; ao trocar de separador sai do endereço, por isso confirma-se também se está dentro de uma janela (iframe).
   const [embedded, setEmbedded] = useState(embeddedFromUrl)
   useLayoutEffect(() => { if (window.self !== window.top) setEmbedded(true) }, [])
@@ -380,12 +382,11 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const monthRows = [...(datasets?.[currentPeriod]?.clippers ?? serverClippers)].filter(row => !demoBanned.has(row.participantId))
     .sort((a, b) => b.totalViews - a.totalViews || tieBreak(a, b))
   const prizedPlaces = rewards.filter(r => r.amount_cents != null || r.amount_hidden || r.label).sort((a, b) => a.position - b.position)
-  const lastPrizedPlace = prizedPlaces.reduce((max, r) => Math.max(max, r.position), 0)
   const prizeCurrency = rewards.find(r => r.amount_cents != null)?.currency ?? 'EUR'
+  // Clipper: o lugar dele no mês e o prémio desse lugar (para o topo do cartão Prémios).
   const myIndex = clipperParticipantId ? monthRows.findIndex(row => row.participantId === clipperParticipantId) : -1
-  const myRow = myIndex >= 0 ? monthRows[myIndex] : undefined
   const myPosition = myIndex + 1
-  const myReward = myRow ? rewards.find(r => r.position === myPosition && (r.amount_cents != null || r.amount_hidden || r.label)) : undefined
+  const myReward = myIndex >= 0 ? prizedPlaces.find(r => r.position === myPosition) : undefined
   const bottomTabs = headerTabs.map(tab => ({ ...tab, short: tab.label }))
   const activeHeaderTab = view
   // Avisos rápidos: "Sair" na demo e os botões de pagar com o mês ainda em andamento.
@@ -494,34 +495,32 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         </>}
         {!(isOwner && shownPrize && !shownPrize.processing && shownPrize.periodKey === currentPeriod) && <>
         <h3 className={styles.moneyHeading}><HoloBadge>Em andamento · {periodLabel(currentPeriod)}</HoloBadge></h3>
-        {isOwner ? <div className={styles.moneyCard}>
-          {prizedPlaces.length === 0 ? <p className={styles.moneyMuted}>Ainda não definiste prémios para este mês.</p> : <>
-            <strong className={styles.moneyBig}>{money(rewardPool, prizeCurrency)}</strong>
+        {/* O mesmo cartão para o dono e para os clippers: o total e quem está em cada lugar com prémio. Os botões são só do dono.
+            Prémios escondidos pelo streamer: os clippers só veem o valor no fim do mês. */}
+        <div className={styles.moneyCard}>
+          {prizedPlaces.length === 0 ? <p className={styles.moneyMuted}>{isOwner ? 'Ainda não definiste prémios para este mês.' : 'Ainda não há prémios para este mês.'}</p> : <>
+            {/* Clipper: à esquerda o que recebe no lugar em que está, à direita esse lugar. O dono vê o total. */}
+            {isOwner ? <strong className={styles.moneyBig}>{money(rewardPool, prizeCurrency)}</strong>
+              : <div className={styles.moneyMine}>
+                <strong className={styles.moneyBig}>{!myReward ? money(0, prizeCurrency)
+                  : lb.blur_rewards || myReward.amount_hidden ? '?' : myReward.amount_cents != null ? money(myReward.amount_cents, myReward.currency ?? prizeCurrency) : myReward.label}</strong>
+                <span className={styles.moneyPlace}>{myPosition > 0 ? `${myPosition}.º lugar` : 'Sem lugar'}</span>
+              </div>}
             <ul className={styles.moneyList}>{prizedPlaces.map(reward => {
               const holder = monthRows[reward.position - 1]
+              const hidden = !isOwner && (lb.blur_rewards || reward.amount_hidden)
               return <li key={reward.position}><span>{reward.position}.º · {holder?.displayName ?? 'Lugar por ocupar'}</span>
-                <span>{reward.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward.label ?? '—'}</span></li>
+                <span>{hidden ? '—' : reward.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward.label ?? '—'}</span></li>
             })}</ul>
             {/* As duas formas de entregar, ainda fechadas: só abrem quando o mês acabar (aí aparece a "Entrega de prémios"). */}
-            <div className={styles.moneyActions}>
+            {isOwner && <div className={styles.moneyActions}>
               {['Automático', 'Manual'].map(label => <button key={label} type="button" aria-disabled="true" className={styles.moneyAction}
                 onClick={() => showNotice('O mês ainda está em andamento: dá para entregar os prémios quando acabar.')}>{label}</button>)}
-            </div>
+            </div>}
           </>}
-        </div> : <div className={styles.moneyCard}>
-          {!myRow ? <p className={styles.moneyMuted}>Ainda não tens clips contados este mês. Publica um clip para entrares na tabela.</p> : <>
-            <p className={styles.moneyMuted}>Estás em</p>
-            <strong className={styles.moneyBig}>{myPosition}.º lugar</strong>
-            <p className={styles.moneyMuted}>{compactNumber(myRow.totalViews)} views este mês</p>
-            {myReward ? (myReward.amount_hidden || lb.blur_rewards
-              ? <p className={styles.moneyLine}>Estás num lugar com prémio. O valor é revelado no fim do mês.</p>
-              : myReward.amount_cents != null
-                ? <p className={styles.moneyLine}>Se o mês acabasse agora, ganhavas <b>{money(myReward.amount_cents, myReward.currency ?? 'EUR')}</b>
-                  {automaticAllowed(rewardPool, cashPrizes) && <> · recebes pelo menos <b>{money(placeShare(myReward.amount_cents, netPercent).netCents, myReward.currency ?? 'EUR')}</b></>}.</p>
-                : <p className={styles.moneyLine}>Se o mês acabasse agora, ganhavas <b>{myReward.label}</b>.</p>)
-              : lastPrizedPlace > 0 && <p className={styles.moneyLine}>Faltam <b>{compactNumber(Math.max(0, (monthRows[lastPrizedPlace - 1]?.totalViews ?? 0) - myRow.totalViews + 1))} views</b> para o {lastPrizedPlace}.º lugar, o último com prémio.</p>}
-          </>}
-        </div>}
+          {/* Clipper com prémios por levantar: o "Levantar" fica dentro do cartão, como os botões do streamer. */}
+          {!isOwner && withdrawContent != null && <div className={styles.moneyWithdraw}>{withdrawContent}</div>}
+        </div>
         </>}
         <h3 className={styles.moneyHeading}>Histórico</h3>
         {moneyContent}

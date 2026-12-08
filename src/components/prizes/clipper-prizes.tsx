@@ -1,7 +1,7 @@
-import { Button } from '@/components/ui/button'
 import { money } from '@/lib/format'
 import { Laurel } from '@/components/leaderboard/laurel'
 import ranking from '@/components/leaderboard/ranking.module.css'
+import hero from '@/components/marketing/hero.module.css'
 import { withdrawPrizesAction } from '@/lib/prizes/actions'
 import type { ClipperPrize } from '@/lib/prizes/payouts'
 import type { ClipperPayoutAccount } from '@/lib/db/types'
@@ -29,10 +29,11 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
  * "Ganhos" no painel Conta do clipper (sem ir à base de dados), no estilo do "Entregar prémios": uma linha por prémio
  * desta competição (lugar, mês e valor), depois o total, o levantado, o por levantar e o botão "Levantar".
  * `preview`: os botões não fazem nada (páginas de pré-visualização).
+ * `withdraw`: false na página do streamer, onde o "Levantar" fica dentro do cartão do mês (ClipperWithdrawButton).
  */
-export function ClipperPrizesView({ prizes, account, slug, preview = false }: {
+export function ClipperPrizesView({ prizes, account, slug, preview = false, withdraw = true }: {
   prizes: ClipperPrize[]; account: Pick<ClipperPayoutAccount, 'transfers_enabled' | 'details_submitted'> | null
-  slug: string; preview?: boolean
+  slug: string; preview?: boolean; withdraw?: boolean
 }) {
   const sum = (list: ClipperPrize[]) => list.reduce((total, p) => total + p.amount_cents, 0)
   const available = sum(prizes.filter(p => p.status === 'available'))
@@ -41,8 +42,8 @@ export function ClipperPrizesView({ prizes, account, slug, preview = false }: {
   if (!prizes.length) return <p className="text-sm text-fg-subtle">Ainda sem prémios.</p>
   return (
     <div>
-      {/* Mostra 3 prémios de cada vez; os restantes com scroll. */}
-      <ul className="max-h-[170px] divide-y divide-line/50 overflow-y-auto text-sm [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: 'none' }}>
+      {/* Todos os prémios, sem limite nem scroll. */}
+      <ul className="divide-y divide-line/50 text-sm">
         {prizes.map(prize => <li key={prize.id} className="flex items-center gap-3 py-2.5">
           {/* O lugar com a coroa de louros, como na tabela do ranking. */}
           <span className={`${ranking.position} ${prize.position <= 3 ? ranking[`rank${prize.position}`] : ''} !h-[30px] !w-[30px] shrink-0 [&>span]:!text-[11px] [&>svg]:!h-[26px] [&>svg]:!w-[30px]`} aria-label={`${prize.position}.º lugar`}>
@@ -62,15 +63,25 @@ export function ClipperPrizesView({ prizes, account, slug, preview = false }: {
         <Row label="Total" value={money(available + withdrawn)} strong />
       </dl>
 
-      {available > 0 && (
-        <form action={preview ? undefined : withdrawPrizesAction} className="mt-3">
-          <input type="hidden" name="slug" value={slug} />
-          <Button type={preview ? 'button' : 'submit'} variant="secondary" className="w-full border-0">Levantar {money(available)}</Button>
-          {!account?.transfers_enabled && (
-            <p className="mt-2 text-xs text-fg-subtle">No primeiro levantamento, o Stripe pede os dados pessoais e o IBAN (cerca de 3 minutos).</p>
-          )}
-        </form>
-      )}
+      {withdraw && <div className="mt-3"><ClipperWithdrawButton prizes={prizes} account={account} slug={slug} preview={preview} /></div>}
     </div>
+  )
+}
+
+/** O botão "Levantar" (só aparece com prémios por levantar): branco, maior e com o brilho por baixo, como o "Tornar-me membro". */
+export function ClipperWithdrawButton({ prizes, account, slug, preview = false }: {
+  prizes: ClipperPrize[]; account: Pick<ClipperPayoutAccount, 'transfers_enabled' | 'details_submitted'> | null
+  slug: string; preview?: boolean
+}) {
+  const available = prizes.filter(p => p.status === 'available').reduce((total, p) => total + p.amount_cents, 0)
+  if (available <= 0) return null
+  return (
+    <form action={preview ? undefined : withdrawPrizesAction}>
+      <input type="hidden" name="slug" value={slug} />
+      <button type={preview ? 'button' : 'submit'} className={`${hero.btn} ${hero.btnLg} ${hero.rainbow} w-full`}><span>Levantar {money(available)}</span></button>
+      {!account?.transfers_enabled && (
+        <p className="mt-2 text-xs text-fg-subtle">No primeiro levantamento, o Stripe pede os dados pessoais e o IBAN (cerca de 3 minutos).</p>
+      )}
+    </form>
   )
 }
