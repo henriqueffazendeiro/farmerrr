@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { LivesView } from '@/components/lives/LivesView'
 import type { Live } from '@/components/lives/scale'
 import type { LiveClip } from '@/components/lives/live-clips'
-import { BadgeCheck, BookOpen, Clock, House, Eye, Film, Gift, Heart, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, BookOpen, Clock, House, Eye, Film, Gift, Heart, LogOut, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { DuePrize } from '@/lib/prizes/model'
 import { PrizeDueBanner } from '@/components/prizes/prize-due'
 import { automaticAllowed, feePercent, placeShare } from '@/lib/prizes/fees'
@@ -27,8 +27,11 @@ import { SettingsDrawer } from '@/components/dashboard/settings-drawer'
 import type { JoinFormProps } from './join-form'
 import { loadClipperDetails } from './clipper-details-cache'
 import { InsightsDrawer, loadInsights } from './insights-drawer'
-import { DemoSandbox, type DemoEdits } from './demo-sandbox'
+import { DEMO_BLOCKED, DemoSandbox, type DemoEdits } from './demo-sandbox'
+import { Toast } from '@/components/ui/toast'
 import { HowItWorksMedia } from './how-it-works-media'
+import { streamerSignOutAction } from '@/lib/auth/actions'
+import { clipperSignOutAction } from '@/lib/clippers/actions'
 
 type Dataset = { clippers: ClipperRow[]; totals: Props['totals'] }
 
@@ -374,6 +377,8 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const myReward = myRow ? rewards.find(r => r.position === myPosition && (r.amount_cents != null || r.amount_hidden || r.label)) : undefined
   const bottomTabs = headerTabs.map(tab => ({ ...tab, short: tab.label }))
   const activeHeaderTab = view
+  // Demo: "Sair" não termina sessão nenhuma; mostra o aviso de que é uma demo.
+  const [demoNotice, setDemoNotice] = useState<number | null>(null)
 
   return <div className={styles.page} data-product-page data-embedded={embedded || !signedIn || undefined}>
     {!demo && <AutoRefresh seconds={60} />}
@@ -408,9 +413,17 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
               return <button key={tab.key} type="button" onClick={tab.onClick} aria-haspopup={tab.panel ? 'dialog' : undefined} aria-label={tab.label} title={tab.label} aria-current={current ? 'page' : undefined} data-tab={tab.key} className={styles.iconTab}>{icon}</button>
             })}
           </nav>}
+          {/* Sair: porta vermelha à direita da casa (o dono e os clippers). Na demo só mostra o aviso. */}
+          {signedIn && (isOwner || isClipper) && (sandbox
+            ? <button type="button" onClick={() => setDemoNotice(Date.now())} aria-label="Sair" title="Sair" className={styles.signOut}><LogOut size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+            : <form action={isOwner ? streamerSignOutAction : clipperSignOutAction}>
+              <input type="hidden" name="slug" value={lb.slug} />
+              <button type="submit" aria-label="Sair" title="Sair" className={styles.signOut}><LogOut size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+            </form>)}
         </div>
       </div>
     </header>
+    {demoNotice != null && <Toast key={demoNotice} message={DEMO_BLOCKED} onDone={() => setDemoNotice(null)} />}
 
     {/* Telemóvel: barra fixa em baixo com Pagos/Ganhos, Regras, Definições/Conta e Início. */}
     {!embedded && signedIn && <nav className={styles.bottomBar} aria-label="Páginas" style={{ '--tab': Math.max(0, bottomTabs.findIndex(tab => tab.key === activeHeaderTab)), '--tabs': bottomTabs.length, '--shown': bottomTabs.some(tab => tab.key === activeHeaderTab) ? 1 : 0 } as CSSProperties}>

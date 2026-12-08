@@ -25,8 +25,11 @@ async function demoBoard(id: string) {
   return [leaderboard, creator] as const
 }
 
-/** `demo`: as mesmas definições, para a página de demonstração (as ações são travadas no browser pelo DemoSandbox). */
-export async function SettingsContent({ id, streams, premios, demo = false }: { id: string; streams?: string; premios?: string; demo?: boolean }) {
+/**
+ * `demo`: as mesmas definições, para a página de demonstração (as ações são travadas no browser pelo DemoSandbox).
+ * `signOut`: false na página do streamer, onde sair é o ícone da porta no cabeçalho.
+ */
+export async function SettingsContent({ id, streams, premios, demo = false, signOut = true }: { id: string; streams?: string; premios?: string; demo?: boolean; signOut?: boolean }) {
   const [leaderboard, creator] = demo ? await demoBoard(id) : await Promise.all([getOwnedLeaderboard(id), getMyCreator()])
   if (!leaderboard) notFound()
   if (!creator) redirect('/dashboard/inicio')
@@ -58,11 +61,11 @@ export async function SettingsContent({ id, streams, premios, demo = false }: { 
       {/* ─── Conta ─────────────────────────────────────────────────────── */}
       <section key="conta" aria-labelledby="conta-title" className="mt-6 pt-6">
         <h3 id="conta-title" className="mb-1.5 text-xs text-fg-muted">Conta</h3>
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid gap-2 ${signOut ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {/* Membros: portal do Stripe. Os restantes: tornar-se membro (plano anual, sem a taxa do farmerrr). */}
           {member ? <form action={openBillingPortal}><Button type="submit" variant="secondary" className="w-full border-0">Gerir subscrição</Button></form>
             : <ButtonLink href="/dashboard/subscricao" variant="secondary" className="w-full border-0">Tornar-me membro</ButtonLink>}
-          <form action={signOutAction}><Button type="submit" variant="danger" className="w-full border-0 bg-danger/10 hover:bg-danger/20">Terminar sessão</Button></form>
+          {signOut && <form action={signOutAction}><Button type="submit" variant="danger" className="w-full border-0 bg-danger/10 hover:bg-danger/20">Terminar sessão</Button></form>}
         </div>
       </section>
     </ProfileImageDraft>

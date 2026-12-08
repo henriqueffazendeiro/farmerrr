@@ -41,8 +41,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * As definições do clipper, com a mesma estrutura das do streamer: foto e TikTok, Discord, ganhos com "Levantar"
  * e "Terminar sessão". Usadas no painel lateral da página do streamer e na página /join/…/conta.
  */
-/** showPrizes: false na página do streamer, onde os ganhos têm o seu próprio painel (ícone de dinheiro). */
-export function ClipperSettingsView({ data, premios, preview = false, showPrizes = true }: { data: ClipperSettingsData; premios?: string; preview?: boolean; showPrizes?: boolean }) {
+/**
+ * showPrizes: false na página do streamer, onde os ganhos têm o seu próprio painel (ícone de dinheiro).
+ * showSignOut: false na página do streamer, onde sair é o ícone da porta no cabeçalho.
+ */
+export function ClipperSettingsView({ data, premios, preview = false, showPrizes = true, showSignOut = true }: { data: ClipperSettingsData; premios?: string; preview?: boolean; showPrizes?: boolean; showSignOut?: boolean }) {
   return <div>
     <section aria-label="Conta" className="mb-6">
       <div className="flex flex-wrap items-center gap-6">
@@ -75,12 +78,12 @@ export function ClipperSettingsView({ data, premios, preview = false, showPrizes
       <ClipperPrizesView prizes={data.prizes} account={data.payoutAccount} slug={data.slug} preview={preview} />
     </Section>}
 
-    <section aria-label="Sessão" className="mt-6">
+    {showSignOut && <section aria-label="Sessão" className="mt-6">
       <form action={preview ? undefined : clipperSignOutAction}>
         <input type="hidden" name="slug" value={data.slug} />
         <Button type={preview ? 'button' : 'submit'} variant="danger" className="w-full border-0 bg-danger/10 hover:bg-danger/20">Terminar sessão</Button>
       </form>
-    </section>
+    </section>}
   </div>
 }
 

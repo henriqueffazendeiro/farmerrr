@@ -22,7 +22,7 @@ const SandboxContext = createContext<Sandbox | null>(null)
 /** Dentro da demo, as definições normais (formulário, foto) guardam aqui em vez de no servidor. */
 export const useDemoSandbox = () => useContext(SandboxContext)
 
-const BLOCKED = 'Isto é uma demo: esta ação não está disponível.'
+export const DEMO_BLOCKED = 'Isto é uma demo: esta ação não está disponível.'
 
 /** Lê o formulário das definições como o servidor leria (nome, quantias visíveis ou ocultas, prémios). */
 function parse(data: FormData, leaderboard: Leaderboard): DemoEdits | { error: string } {
@@ -59,7 +59,7 @@ export function DemoSandbox({ leaderboard, rewards, avatar, onSave, children }: 
     const element = box.current
     if (!element) return
     const allowed = (target: EventTarget | null) => target instanceof Element && target.closest('[data-demo-allowed]') != null
-    const block = (event: Event) => { event.preventDefault(); event.stopPropagation(); setToast({ id: Date.now(), message: BLOCKED }) }
+    const block = (event: Event) => { event.preventDefault(); event.stopPropagation(); setToast({ id: Date.now(), message: DEMO_BLOCKED }) }
     const onSubmit = (event: Event) => { if (!allowed(event.target)) block(event) }
     const onClick = (event: Event) => {
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null

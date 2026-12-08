@@ -152,11 +152,15 @@
   border: 0; border-radius: var(--radius-ui); background: transparent; color: #8e8e96; cursor: pointer; }
 .iconTab:hover { color: #fff; }
 .iconTab[aria-current] { color: #fff; }
-/* Telemóvel: no cabeçalho só fica Definições/Conta; todos os ícones (incluindo esse) estão na barra de baixo. */
+/* Sair: porta avermelhada, à direita da casa. */
+.signOut { display: inline-flex; align-items: center; justify-content: center; width: var(--identity-height); height: var(--identity-height); flex-shrink: 0;
+  border: 0; border-radius: var(--radius-ui); background: rgba(229, 72, 77, .12); color: #e5484d; cursor: pointer; transition: background .15s, color .15s; }
+.signOut:hover { color: #ff6369; background: rgba(229, 72, 77, .2); }
+.headerActions form { display: contents; }
+/* Telemóvel: no cabeçalho só fica Sair; todos os outros ícones estão na barra de baixo. */
 @media (max-width: 700px) {
-  .iconTabs { --tab-size: 36px; --tab-gap: 2px; }
-  .iconTab:not([data-tab='settings']), .iconIndicator { display: none; }
-  .iconTab[data-tab='settings'][aria-current] { background: #252529; }
+  .iconTabs { display: none; }
+  .signOut { width: 36px; height: 36px; }
 }
 
 /* Barra de baixo (só no telemóvel), sempre visível. O fundo do selecionado desliza entre os itens. */

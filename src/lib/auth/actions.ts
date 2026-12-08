@@ -103,3 +103,12 @@ export async function signOutAction() {
   revalidatePath('/', 'layout')
   redirect('/')
 }
+
+/** Sair a partir da página do streamer: termina a sessão e fica na mesma página, já sem sessão. */
+export async function streamerSignOutAction(form: FormData) {
+  const slug = String(form.get('slug') || '')
+  const supabase = await createClient()
+  await supabase.auth.signOut()
+  revalidatePath('/', 'layout')
+  redirect(slug ? `/${encodeURIComponent(slug)}` : '/')
+}

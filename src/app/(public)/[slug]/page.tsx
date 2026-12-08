@@ -54,8 +54,8 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   // Se houve um problema (erro, pagamento repetido…), as definições abrem com o aviso nos Prémios.
   const ownerNotice = premios && !['pago', 'entregue', 'processando'].includes(premios) && streamerPrizeNotices[premios] ? premios : undefined
   // Na demo, as definições são as normais (as ações ficam travadas no browser); os pagamentos ficam de fora (ver prizePromise).
-  const settingsPromise = sandbox ? SettingsContent({ id: leaderboard.id, demo: true }) : Promise.all([creatorPromise, userPromise]).then(([creator, user]) =>
-    user && creator && user.id === creator.owner_id ? SettingsContent({ id: leaderboard.id, premios: ownerNotice }) : undefined)
+  const settingsPromise = sandbox ? SettingsContent({ id: leaderboard.id, demo: true, signOut: false }) : Promise.all([creatorPromise, userPromise]).then(([creator, user]) =>
+    user && creator && user.id === creator.owner_id ? SettingsContent({ id: leaderboard.id, premios: ownerNotice, signOut: false }) : undefined)
   // Um clipper que já participa vê as suas definições em vez do "Participar".
   const clipperPromise = demo || sandbox ? Promise.resolve(null) : settingsPromise.then(settings => settings !== undefined ? null
     : clipperSettingsData(slug).catch(error => { console.error('[clipper settings]', error instanceof Error ? error.message : error); return null }))
@@ -140,7 +140,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const showPrizeReady = !banned && availableCents > 0 && !premios && entrou !== '1'
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member}
     isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={currentPeriodEnd(leaderboard)}
-    clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} showPrizes={false} /> : undefined}
+    clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} showPrizes={false} showSignOut={false} /> : undefined}
     embedded={embed === '1'} signedIn={signedIn} verified={member || sandbox} clipperParticipantId={clipperData?.participantId}
     paidContent={isOwner ? <StreamerPaidView months={paidMonths} /> : undefined}
     earningsContent={clipperEarnings} earningsOpen={clipperEarnings != null && clipperNotice != null}
