@@ -16,9 +16,9 @@ export function SiteNav() {
           <BrandLogo />
         </Link>
 
-        {/* No telemóvel só aparece o Login (à direita); Twitter e Discord só a partir de 640px. */}
+        {/* No telemóvel só aparece o Login (à direita); o Discord só a partir de 640px. O Twitter fica só no footer. */}
         <nav className="flex items-center gap-2">
-          {SOCIAL_LINKS.map((link) => (
+          {SOCIAL_LINKS.filter((link) => link.label !== 'Twitter').map((link) => (
             <Link
               key={link.href}
               href={link.href}
