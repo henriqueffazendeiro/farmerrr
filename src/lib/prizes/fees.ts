@@ -62,10 +62,18 @@ export function prizeBreakdown(poolCents: number, prizesCents: number[], { membe
   return { percent, places: prizesCents.map(prize => placeShare(prize, percent)) }
 }
 
-/** Entrega direta: a taxa que o streamer paga ao farmerrr (a mesma que pagaria pela plataforma). Membros: 0. */
+/**
+ * Entrega direta: só a parte do farmerrr (T), sem os custos do Stripe, em percentagem do prémio total
+ * arredondada para cima à décima. Membros: 0.
+ */
+export function manualFeePercent(poolCents: number, { member = false }: { member?: boolean } = {}) {
+  if (member || poolCents <= 0) return 0
+  return Math.ceil(targetCents(poolCents) / poolCents * 1000 - 1e-9) / 10
+}
+
+/** Entrega direta: a taxa que o streamer paga ao farmerrr (`manualFeePercent` de cada prémio). Membros: 0. */
 export function manualFeeCents(poolCents: number, prizesCents: number[], { member = false }: { member?: boolean } = {}) {
-  if (member) return 0
-  const percent = feePercent(poolCents)
+  const percent = manualFeePercent(poolCents, { member })
   return prizesCents.reduce((sum, prize) => sum + Math.round(prize * percent / 100), 0)
 }
 

@@ -9,6 +9,7 @@ import { ALL_TIME, currentPeriodKey, periodBounds } from '@/lib/period'
 import type { Leaderboard } from '@/lib/db/types'
 import type { Live } from '@/components/lives/scale'
 import { ratingOpen } from '@/lib/lives/ratings'
+import { prizeTitle, type PaidPrizeMonth } from '@/lib/prizes/payments'
 
 export const isDemoLeaderboard = (id: string) => !supabaseConfigured && id === DEMO_ID
 
@@ -156,4 +157,33 @@ export async function getVideos(lb: Parameters<typeof board.getVideos>[0], optio
   if (options.participantId) videos = videos.filter(video => video.participantId === options.participantId)
   if (options.orderBy === 'date') videos.sort((a, b) => b.published_at.localeCompare(a.published_at))
   return videos.slice(0, options.limit ?? 24)
+}
+
+/**
+ * Demo: histórico de prémios inventado (os três meses anteriores), para a página Prémios não aparecer vazia.
+ * Os vencedores são os clippers da própria demo, para os nomes e as fotos baterem certo com o ranking.
+ */
+export function sandboxPaidMonths(clippers: { displayName: string; avatarUrl: string | null }[], timezone: string): PaidPrizeMonth[] {
+  const people = clippers.filter((row, i, all) => all.findIndex(other => other.displayName === row.displayName) === i)
+  if (people.length < 3) return []
+  const [year, month] = currentPeriodKey({ period_mode: 'monthly', timezone }).split('-').map(Number)
+  const plans = [
+    { amounts: [50000, 30000, 20000], order: [0, 1, 2], method: 'stripe' as const, statuses: ['available', 'paid', 'paid'] as const },
+    { amounts: [50000, 30000, 20000], order: [1, 0, 3], method: 'stripe' as const, statuses: ['paid', 'paid', 'paid'] as const },
+    { amounts: [30000, 15000, 5000], order: [2, 4, 0], method: 'manual' as const, statuses: ['paid', 'paid', 'paid'] as const },
+  ]
+  return plans.map((plan, i) => {
+    const date = new Date(Date.UTC(year, month - 2 - i, 1))
+    const key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
+    const prizesCents = plan.amounts.reduce((sum, amount) => sum + amount, 0)
+    return {
+      id: `demo-paid-${key}`, title: prizeTitle(key), method: plan.method,
+      paidAt: new Date(Date.UTC(year, month - 1 - i, 3, 18)).toISOString(),
+      prizesCents, feeCents: plan.method === 'stripe' ? Math.round(prizesCents * 0.05) : 0, currency: 'EUR',
+      winners: plan.amounts.map((amountCents, place) => {
+        const person = people[plan.order[place] % people.length]
+        return { position: place + 1, name: person.displayName, avatarUrl: person.avatarUrl, amountCents, status: plan.statuses[place] }
+      }),
+    }
+  })
 }

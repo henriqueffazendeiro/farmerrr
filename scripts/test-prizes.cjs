@@ -51,9 +51,14 @@ test('Members skip the farmerrr part but still pay Stripe costs', () => {
   assert.equal(fees.manualFeeCents(10000, [10000], { member: true }), 0);
 });
 
-test('Manual delivery: the streamer pays the fee the platform would take', () => {
-  assert.equal(fees.manualFeeCents(30000, [20000, 10000]), 1560);
-  assert.equal(fees.manualFeeCents(10000, [10000]), 1200);
+test('Manual delivery: the streamer pays only the farmerrr part, without Stripe costs', () => {
+  // 300 €: T = 10 € → 3,4% (3,33… arredondado para cima).
+  assert.equal(fees.manualFeePercent(30000), 3.4);
+  assert.equal(fees.manualFeeCents(30000, [20000, 10000]), 1020);
+  // 100 €: T = 10 € → 10%.
+  assert.equal(fees.manualFeeCents(10000, [10000]), 1000);
+  // 1000 €: T = 25 € → 2,5%.
+  assert.equal(fees.manualFeeCents(100000, [50000, 30000, 20000]), 2500);
 });
 
 test('Prizes: at least 100 € in total and 10 € per paid place', () => {

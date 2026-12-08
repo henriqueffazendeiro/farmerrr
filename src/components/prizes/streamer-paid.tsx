@@ -1,6 +1,7 @@
 import { money } from '@/lib/format'
 import type { PaidPrizeMonth } from '@/lib/prizes/payments'
 import { Laurel } from '@/components/leaderboard/laurel'
+import { Avatar } from '@/components/ui/avatar'
 import ranking from '@/components/leaderboard/ranking.module.css'
 
 const dateLabel = (iso: string | null) => iso ? new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso)) : null
@@ -38,6 +39,7 @@ export function StreamerPaidView({ months }: { months: PaidPrizeMonth[] }) {
           <span className={`${ranking.position} ${winner.position <= 3 ? ranking[`rank${winner.position}`] : ''} !h-[30px] !w-[30px] shrink-0 [&>span]:!text-[11px] [&>svg]:!h-[26px] [&>svg]:!w-[30px]`} aria-label={`${winner.position}.º lugar`}>
             {winner.position <= 3 && <Laurel className={ranking.positionWreath} />}<span className={ranking.positionNumber}>{winner.position}</span>
           </span>
+          <Avatar src={winner.avatarUrl} name={winner.name} size="sm" className="rounded-sm border-0" />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{winner.name}</span>
             {month.method === 'stripe' && <span className="block truncate text-xs text-fg-subtle">{payoutStatus[winner.status] ?? winner.status}</span>}

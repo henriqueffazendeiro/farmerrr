@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { StreamerLeaderboard } from '@/components/leaderboard/streamer-leaderboard'
-import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard, withSandboxLives } from '@/lib/leaderboards/public-data'
+import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard, sandboxPaidMonths, withSandboxLives } from '@/lib/leaderboards/public-data'
 import { SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { liveDateFromCaption, type LiveClip } from '@/components/lives/live-clips'
 import { withPerformance } from '@/components/lives/scale'
@@ -130,7 +130,9 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   // Sessão iniciada (streamer/conta do site, ou clipper desta competição). Sem sessão, o cabeçalho não mostra os ícones.
   const signedIn = sandbox || clipperData != null || (await userPromise) != null
   // Painel "Pagos" do streamer (ícone de dinheiro): os meses de prémios já pagos ou entregues.
-  const paidMonths = isOwner && !sandbox ? await paidPrizeMonths(leaderboard.id)
+  // Demo: um histórico inventado, com os clippers da própria demo.
+  const paidMonths = sandbox ? sandboxPaidMonths(Object.values(datasets).flatMap(set => set.clippers), leaderboard.timezone || 'Europe/Lisbon')
+    : isOwner ? await paidPrizeMonths(leaderboard.id)
     .catch(error => { console.error('[paid prizes]', error instanceof Error ? error.message : error); return [] }) : []
   // Painel "Ganhos" do clipper (ícone de dinheiro), separado da Conta.
   const clipperEarnings = clipperData?.prizes && !banned ? <div>

@@ -140,7 +140,7 @@ const sections: LegalSection[] = [
       <p>Pagamento manual:</p>
       <ul>
         <li>O Streamer paga diretamente a cada Clipper, fora do Serviço, e regista no Serviço que os prémios foram entregues. Os Clippers recebem o valor integral do prémio.</li>
-        <li>O Streamer paga ao {LEGAL.brand}, através do prestador de pagamentos, a taxa que seria aplicada no pagamento automático, sem o custo de processamento por vencedor. Os prémios ficam registados como entregues quando esse pagamento é confirmado. Os membros não pagam esta taxa.</li>
+        <li>O Streamer paga ao {LEGAL.brand}, através do prestador de pagamentos, a parte da taxa que cabe ao {LEGAL.brand}, sem os custos do prestador de pagamentos nem o custo de processamento por vencedor. Os prémios ficam registados como entregues quando esse pagamento é confirmado. Os membros não pagam esta taxa.</li>
         <li>O {LEGAL.brand} não intervém, não verifica nem é responsável por estes pagamentos.</li>
       </ul>
       <p>

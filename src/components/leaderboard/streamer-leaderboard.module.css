@@ -126,6 +126,9 @@
 .moneyLine b { color: #fff; }
 .moneyList { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid #242427; }
 .moneyList li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1d1d20; font-size: 14px; }
+.moneyActions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.moneyAction { height: 40px; border: 0; border-radius: var(--radius-ui); background: #1f1f23; color: #6e6e76; font-size: 13px; font-weight: 600; cursor: not-allowed; transition: transform .1s; }
+.moneyAction:active { transform: scale(.98); }
 .moneyList li span:last-child { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rulesSteps { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
 .rulesSteps strong { display: block; color: var(--color-fg); font-size: 15px; line-height: 1.4; }

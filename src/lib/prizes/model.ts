@@ -1,6 +1,6 @@
 import { ALL_TIME } from '@/lib/period'
 
-import { automaticAllowed, manualFeeCents, prizeBreakdown } from './fees'
+import { automaticAllowed, manualFeeCents, manualFeePercent, prizeBreakdown } from './fees'
 
 /** Prémios do último período fechado que o streamer ainda não entregou (o retângulo "Entregar prémios"). */
 export type DueWinner = { position: number; name: string; username: string | null; discord?: string | null; avatarUrl: string | null; amountCents: number }
@@ -11,13 +11,13 @@ export type DueWinner = { position: number; name: string; username: string | nul
 export type DuePrize = { periodKey: string; periodName: string; amountCents: number; winners: DueWinner[]; processing?: boolean; fees?: PrizeFees }
 
 /** Taxa de um período: percentagem, o que cada vencedor recebe pela plataforma e a taxa da entrega direta. */
-export type PrizeFees = { percent: number; netCents: number[]; manualFeeCents: number; automatic: boolean; member: boolean }
+export type PrizeFees = { percent: number; netCents: number[]; manualFeeCents: number; manualPercent: number; automatic: boolean; member: boolean }
 
 /** `poolCents`: o prémio total do mês (todos os lugares definidos), que fixa a percentagem. */
 export function prizeFees(poolCents: number, prizesCents: number[], member: boolean): PrizeFees {
   const { percent, places } = prizeBreakdown(poolCents, prizesCents, { member })
   return { percent, member, netCents: places.map(place => place.netCents), automatic: automaticAllowed(poolCents, prizesCents),
-    manualFeeCents: manualFeeCents(poolCents, prizesCents, { member }) }
+    manualFeeCents: manualFeeCents(poolCents, prizesCents, { member }), manualPercent: manualFeePercent(poolCents, { member }) }
 }
 
 export type PrizeShare = { position: number; amountCents: number; participantId: string; clipperProfileId: string }

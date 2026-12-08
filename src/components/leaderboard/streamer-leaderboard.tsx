@@ -8,7 +8,8 @@ import type { Live } from '@/components/lives/scale'
 import type { LiveClip } from '@/components/lives/live-clips'
 import { BadgeCheck, BookOpen, Clock, House, Eye, Film, Gift, Heart, LogOut, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { DuePrize } from '@/lib/prizes/model'
-import { PrizeDueBanner } from '@/components/prizes/prize-due'
+import { PrizeDeliveryDrawer, PrizeDueBanner } from '@/components/prizes/prize-due'
+import hero from '@/components/marketing/hero.module.css'
 import { automaticAllowed, feePercent, placeShare } from '@/lib/prizes/fees'
 import type { Creator, Leaderboard, Reward } from '@/lib/db/types'
 import type { ClipperRow } from '@/lib/db/board'
@@ -29,6 +30,7 @@ import { loadClipperDetails } from './clipper-details-cache'
 import { InsightsDrawer, loadInsights } from './insights-drawer'
 import { DEMO_BLOCKED, DemoSandbox, type DemoEdits } from './demo-sandbox'
 import { Toast } from '@/components/ui/toast'
+import { HoloBadge } from '@/components/marketing/holo-badge'
 import { HowItWorksMedia } from './how-it-works-media'
 import { streamerSignOutAction } from '@/lib/auth/actions'
 import { clipperSignOutAction } from '@/lib/clippers/actions'
@@ -256,7 +258,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     if (!openEarningsFirst) return
     const url = new URL(window.location.href)
     url.searchParams.delete('premios')
-    url.searchParams.set('pagina', 'ganhos')
+    url.searchParams.set('pagina', 'premios')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }, [openEarningsFirst])
   // Demonstração: a imagem/vídeo do "Como funciona" fica só neste ecrã (sobrevive a fechar e abrir a janela).
@@ -271,17 +273,19 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   // Ordenação e período são lidos do URL no cliente. Como todos os períodos vêm
   // carregados do servidor, trocar de separador é instantâneo (sem pedidos à rede).
   const searchParams = useSearchParams()
-  // Regras e Ganhos/Pagos são páginas (o corpo muda, o cabeçalho fica): ?pagina=regras|ganhos|pagos,
+  // Regras e Prémios são páginas (o corpo muda, o cabeçalho fica): ?pagina=regras|premios,
   // sem sair da página nem voltar ao servidor.
   const moneyContent = isOwner ? paidContent : clipperSettings != null ? earningsContent : undefined
-  const moneyPage = isOwner ? 'pagos' : 'ganhos'
+  // Prémios, para o dono e para os clippers (os links antigos ?pagina=pagos|ganhos continuam a abrir).
+  const moneyPage = 'premios'
   const pageParam = searchParams.get('pagina')
+  const isMoneyPage = pageParam === moneyPage || pageParam === 'pagos' || pageParam === 'ganhos'
   // Definições (streamer) e Conta (clipper) também são páginas: ?pagina=definicoes|conta.
   const settingsPage = isOwner ? 'definicoes' : 'conta'
   const hasSettings = isOwner ? settingsContent != null || sandbox : clipperSettings != null
   const view: 'home' | 'rules' | 'money' | 'settings' = pageParam === 'regras' ? 'rules'
     : (pageParam === settingsPage || (openSettingsFirst && pageParam == null)) && hasSettings ? 'settings'
-    : (pageParam === moneyPage || (openEarningsFirst && pageParam == null && !isOwner)) && moneyContent != null ? 'money' : 'home'
+    : (isMoneyPage || (openEarningsFirst && pageParam == null && !isOwner)) && moneyContent != null ? 'money' : 'home'
   const showView = (next: 'home' | 'rules' | 'money' | 'settings') => {
     const url = new URL(window.location.href)
     if (next === 'rules') url.searchParams.set('pagina', 'regras')
@@ -291,6 +295,13 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     if (url.href !== window.location.href) window.history.pushState(null, '', url.pathname + url.search)
     window.scrollTo({ top: 0, behavior: next === view ? 'smooth' : 'instant' })
   }
+  // Prémios por entregar (período fechado no servidor): ao entrar, abre logo a página Prémios, onde estão os botões.
+  const prizeRequired = isOwner && prizeDue != null && !prizeDue.processing && !sandbox
+  useEffect(() => {
+    if (prizeRequired && view === 'home') showView('money')
+  // Só ao entrar na página.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const sort: 'views' | 'media' = searchParams.get('ordem') === 'media' ? 'media' : 'views'
   const urlPeriod = searchParams.get('periodo')
   const wantedPeriod = sort === 'media' ? currentPeriod : urlPeriod && periods.includes(urlPeriod) ? urlPeriod : currentPeriod
@@ -360,7 +371,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
 
   // Da esquerda para a direita: Pagos/Ganhos, Regras, Definições/Conta e a casa (a primeira, encostada à direita).
   const headerTabs: { key: string; label: string; icon: LucideIcon; onClick: () => void; panel?: boolean }[] = [
-    ...(moneyContent != null ? [{ key: 'money', label: isOwner ? 'Pagos' : 'Ganhos', icon: Wallet, onClick: () => showView('money') }] : []),
+    ...(moneyContent != null ? [{ key: 'money', label: 'Prémios', icon: Wallet, onClick: () => showView('money') }] : []),
     { key: 'rules', label: 'Regras', icon: BookOpen, onClick: () => showView('rules') },
     ...(isOwner || isClipper ? [{ key: 'settings', label: isOwner ? 'Definições' : 'Conta', icon: isOwner ? Settings : UserRound, onClick: () => showView('settings') }] : []),
     { key: 'home', label: 'Início', icon: House, onClick: () => showView('home') },
@@ -377,8 +388,11 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const myReward = myRow ? rewards.find(r => r.position === myPosition && (r.amount_cents != null || r.amount_hidden || r.label)) : undefined
   const bottomTabs = headerTabs.map(tab => ({ ...tab, short: tab.label }))
   const activeHeaderTab = view
-  // Demo: "Sair" não termina sessão nenhuma; mostra o aviso de que é uma demo.
-  const [demoNotice, setDemoNotice] = useState<number | null>(null)
+  // Avisos rápidos: "Sair" na demo e os botões de pagar com o mês ainda em andamento.
+  const [notice, setNotice] = useState<{ id: number; message: string } | null>(null)
+  const showNotice = (message: string) => setNotice({ id: Date.now(), message })
+  // Página Prémios: o painel "Entregar prémios" aberto pelos botões Automático/Manual do mês finalizado.
+  const [deliveryOpen, setDeliveryOpen] = useState(false)
 
   return <div className={styles.page} data-product-page data-embedded={embedded || !signedIn || undefined}>
     {!demo && <AutoRefresh seconds={60} />}
@@ -415,7 +429,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           </nav>}
           {/* Sair: porta vermelha à direita da casa (o dono e os clippers). Na demo só mostra o aviso. */}
           {signedIn && (isOwner || isClipper) && (sandbox
-            ? <button type="button" onClick={() => setDemoNotice(Date.now())} aria-label="Sair" title="Sair" className={styles.signOut}><LogOut size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+            ? <button type="button" onClick={() => showNotice(DEMO_BLOCKED)} aria-label="Sair" title="Sair" className={styles.signOut}><LogOut size={18} strokeWidth={1.5} aria-hidden="true" /></button>
             : <form action={isOwner ? streamerSignOutAction : clipperSignOutAction}>
               <input type="hidden" name="slug" value={lb.slug} />
               <button type="submit" aria-label="Sair" title="Sair" className={styles.signOut}><LogOut size={18} strokeWidth={1.5} aria-hidden="true" /></button>
@@ -423,7 +437,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         </div>
       </div>
     </header>
-    {demoNotice != null && <Toast key={demoNotice} message={DEMO_BLOCKED} onDone={() => setDemoNotice(null)} />}
+    {notice && <Toast key={notice.id} message={notice.message} onDone={() => setNotice(null)} />}
 
     {/* Telemóvel: barra fixa em baixo com Pagos/Ganhos, Regras, Definições/Conta e Início. */}
     {!embedded && signedIn && <nav className={styles.bottomBar} aria-label="Páginas" style={{ '--tab': Math.max(0, bottomTabs.findIndex(tab => tab.key === activeHeaderTab)), '--tabs': bottomTabs.length, '--shown': bottomTabs.some(tab => tab.key === activeHeaderTab) ? 1 : 0 } as CSSProperties}>
@@ -462,17 +476,37 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         {/* Depois de "Terminar sessão" já não há definições: a página volta ao início sozinha. */}
         {isOwner ? sandbox ? <DemoSandbox leaderboard={lb} rewards={rewards} avatar={avatar} onSave={edits => setDemoEdits(current => ({ ...current, ...edits }))}>{settingsContent}</DemoSandbox> : settingsContent : clipperSettings}
       </section> : view === 'money' ? <section className={styles.rulesPage} aria-labelledby="money-title">
-        <h2 id="money-title" className={styles.rulesTitle}>{isOwner ? 'Pagos' : 'Ganhos'}</h2>
-        <h3 className={styles.moneyHeading}>Em andamento · {periodLabel(currentPeriod)}</h3>
+        <h2 id="money-title" className={styles.rulesTitle}>Prémios</h2>
+        {/* Mês acabado e por entregar: "Finalizado", com os vencedores e os botões já ativos (Manual laranja, Automático branco). */}
+        {isOwner && shownPrize && !shownPrize.processing && <>
+          <h3 className={styles.moneyHeading}><HoloBadge>Finalizado · {shownPrize.periodName}</HoloBadge></h3>
+          <div className={styles.moneyCard}>
+            <strong className={styles.moneyBig}>{money(shownPrize.amountCents, prizeCurrency)}</strong>
+            <ul className={styles.moneyList}>{shownPrize.winners.map(winner => <li key={winner.position}>
+              <span>{winner.position}.º · {winner.name}</span><span>{money(winner.amountCents, prizeCurrency)}</span>
+            </li>)}</ul>
+            <div className={styles.moneyActions}>
+              <button type="button" className={`${hero.btn} ${hero.rainbow}`} onClick={() => sandbox ? showNotice(DEMO_BLOCKED) : setDeliveryOpen(true)}><span>Automático</span></button>
+              <button type="button" className={`${hero.btn} ${hero.primary}`} onClick={() => sandbox ? showNotice(DEMO_BLOCKED) : setDeliveryOpen(true)}>Manual</button>
+            </div>
+          </div>
+          {deliveryOpen && <PrizeDeliveryDrawer prize={shownPrize} leaderboardId={lb.id} returnTo={`/${lb.slug}?pagina=premios`} member={member} onClose={() => setDeliveryOpen(false)} />}
+        </>}
+        {!(isOwner && shownPrize && !shownPrize.processing && shownPrize.periodKey === currentPeriod) && <>
+        <h3 className={styles.moneyHeading}><HoloBadge>Em andamento · {periodLabel(currentPeriod)}</HoloBadge></h3>
         {isOwner ? <div className={styles.moneyCard}>
           {prizedPlaces.length === 0 ? <p className={styles.moneyMuted}>Ainda não definiste prémios para este mês.</p> : <>
-            <p className={styles.moneyMuted}>Se o mês acabasse agora, pagavas</p>
             <strong className={styles.moneyBig}>{money(rewardPool, prizeCurrency)}</strong>
             <ul className={styles.moneyList}>{prizedPlaces.map(reward => {
               const holder = monthRows[reward.position - 1]
               return <li key={reward.position}><span>{reward.position}.º · {holder?.displayName ?? 'Lugar por ocupar'}</span>
                 <span>{reward.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward.label ?? '—'}</span></li>
             })}</ul>
+            {/* As duas formas de entregar, ainda fechadas: só abrem quando o mês acabar (aí aparece a "Entrega de prémios"). */}
+            <div className={styles.moneyActions}>
+              {['Automático', 'Manual'].map(label => <button key={label} type="button" aria-disabled="true" className={styles.moneyAction}
+                onClick={() => showNotice('O mês ainda está em andamento: dá para entregar os prémios quando acabar.')}>{label}</button>)}
+            </div>
           </>}
         </div> : <div className={styles.moneyCard}>
           {!myRow ? <p className={styles.moneyMuted}>Ainda não tens clips contados este mês. Publica um clip para entrares na tabela.</p> : <>
@@ -488,12 +522,13 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
               : lastPrizedPlace > 0 && <p className={styles.moneyLine}>Faltam <b>{compactNumber(Math.max(0, (monthRows[lastPrizedPlace - 1]?.totalViews ?? 0) - myRow.totalViews + 1))} views</b> para o {lastPrizedPlace}.º lugar, o último com prémio.</p>}
           </>}
         </div>}
+        </>}
         <h3 className={styles.moneyHeading}>Histórico</h3>
         {moneyContent}
       </section> : <>
         {isOwner && shownPrize ? <section className={summary.timerSection} aria-label="Entregar prémios">
-          {/* Período fechado no servidor e por entregar: o painel abre e não se fecha até o streamer escolher uma opção. */}
-          <PrizeDueBanner prize={shownPrize} leaderboardId={lb.id} returnTo={`/${lb.slug}`} member={member} required={prizeDue != null && !prizeDue.processing && !sandbox} />
+          {/* Prémios por entregar: o quadrado abre a página Prémios (Finalizado, com os botões Automático e Manual). */}
+          <PrizeDueBanner prize={shownPrize} leaderboardId={lb.id} returnTo={`/${lb.slug}`} member={member} onOpen={() => showView('money')} />
         </section> : clockFor && <section className={summary.timerSection} aria-label="Fim da competição">
           <CompetitionClock target={clockFor} onEnd={isOwner ? endClock : undefined} />
         </section>}

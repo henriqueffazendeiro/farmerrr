@@ -78,7 +78,7 @@ function DeliveryOptions({ prize, leaderboardId, returnTo, member }: { prize: Du
         </form>
       </Option>
       <Option title="Manual" text="Pagamento feito diretamente a cada clipper, registado depois como entregue."
-        details={fees.manualFeeCents > 0 ? `MB Way ou transferência · taxa farmerrr de ${manualFee} (${percentLabel(fees.percent)}), paga pelo Stripe` : 'MB Way ou transferência · sem taxas'}>
+        details={fees.manualFeeCents > 0 ? `MB Way ou transferência · taxa farmerrr de ${manualFee} (${percentLabel(fees.manualPercent)}), paga pelo Stripe` : 'MB Way ou transferência · sem taxas'}>
         <form action={markPrizesManualAction}>
           <Hidden prize={prize} leaderboardId={leaderboardId} returnTo={returnTo} />
           {fees.manualFeeCents > 0
@@ -91,15 +91,23 @@ function DeliveryOptions({ prize, leaderboardId, returnTo, member }: { prize: Du
   </div>
 }
 
+/** O painel "Entregar prémios" sozinho, para abrir a partir de outro sítio (os botões da página Prémios). */
+export function PrizeDeliveryDrawer({ prize, leaderboardId, returnTo, member = false, onClose }: { prize: DuePrize; leaderboardId: string; returnTo: string; member?: boolean; onClose: () => void }) {
+  return <SettingsDrawer title="Entregar prémios" closeLabel="Fechar" onClose={onClose} fill>
+    <DeliveryOptions prize={prize} leaderboardId={leaderboardId} returnTo={returnTo} member={member} />
+  </SettingsDrawer>
+}
+
 /**
  * O mês acabou e os prémios ainda não foram entregues (só o dono vê). O retângulo inteiro é clicável e abre o painel
  * com as duas opções. Mesmo estilo do "Pronto para começar?" da página inicial (estrelas, sem caixa, texto ao centro).
  * `required`: o período já fechou no servidor — o painel abre sozinho e não se fecha até o streamer escolher uma opção
  * (a competição seguinte só avança depois disso).
+ * `onOpen`: em vez do painel, o clique faz isto (na página do streamer: abre a página Prémios).
  */
-export function PrizeDueBanner({ prize, leaderboardId, returnTo, member = false, required = false }: { prize: DuePrize; leaderboardId: string; returnTo: string; member?: boolean; required?: boolean }) {
+export function PrizeDueBanner({ prize, leaderboardId, returnTo, member = false, required = false, onOpen }: { prize: DuePrize; leaderboardId: string; returnTo: string; member?: boolean; required?: boolean; onOpen?: () => void }) {
   const [opened, setOpen] = useState(false)
-  const open = opened || required
+  const open = !onOpen && (opened || required)
   // Pago por Multibanco, à espera da referência: só informa (não deixa pagar outra vez).
   if (prize.processing) return <div className={`${summary.prizeDue} ${summary.prizeDueStatic}`} role="status">
     <Hyperspace className={summary.prizeDueSpace} starCount={260} />
@@ -109,7 +117,7 @@ export function PrizeDueBanner({ prize, leaderboardId, returnTo, member = false,
     </span>
   </div>
   return <>
-    <button type="button" className={summary.prizeDue} onClick={() => setOpen(true)} aria-haspopup="dialog">
+    <button type="button" className={summary.prizeDue} onClick={() => onOpen ? onOpen() : setOpen(true)} aria-haspopup={onOpen ? undefined : 'dialog'}>
       <Hyperspace className={summary.prizeDueSpace} starCount={260} />
       <span className={summary.prizeDueCopy}>
         <span className={summary.prizeDueTitle}>Entrega de prémios</span>
