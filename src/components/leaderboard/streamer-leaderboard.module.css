@@ -119,6 +119,12 @@
 /* Página Ganhos/Pagos. */
 .moneyHeading { margin: 32px 0 12px; color: var(--color-fg-muted); font-size: 13px; font-weight: 600; }
 .rulesTitle + .moneyHeading { margin-top: 0; }
+.moneyTitleRow { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
+.moneyTitleRow .rulesTitle { margin: 0; }
+.moneyHow { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: #8e8e96; font-size: 12px; font-weight: 600; cursor: pointer; transition: color .15s; }
+.moneyHow:hover { color: #fff; }
+.moneyTitleRow + .moneyHeading { margin-top: 0; }
+@media (max-width: 700px) { .moneyTitleRow { margin-bottom: 24px; } }
 .moneyCard { padding: 20px; border-radius: var(--radius-ui); background: #141417; }
 .moneyBig { display: block; margin: 4px 0; color: #fff; font-size: 34px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .moneyWithdraw { margin: 16px 0 10px; }

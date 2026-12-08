@@ -6,9 +6,10 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { LivesView } from '@/components/lives/LivesView'
 import type { Live } from '@/components/lives/scale'
 import type { LiveClip } from '@/components/lives/live-clips'
-import { BadgeCheck, BookOpen, Clock, House, Eye, Film, Gift, Heart, LogOut, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, BookOpen, Clock, House, Eye, Film, Gift, Heart, Info, LogOut, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
 import type { DuePrize } from '@/lib/prizes/model'
 import { PrizeDeliveryDrawer, PrizeDueBanner } from '@/components/prizes/prize-due'
+import { PrizeHowItWorks } from '@/components/prizes/prize-how'
 import hero from '@/components/marketing/hero.module.css'
 import { automaticAllowed, feePercent, placeShare } from '@/lib/prizes/fees'
 import type { Creator, Leaderboard, Reward } from '@/lib/db/types'
@@ -394,6 +395,8 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const showNotice = (message: string) => setNotice({ id: Date.now(), message })
   // Página Prémios: o painel "Entregar prémios" aberto pelos botões Automático/Manual do mês finalizado.
   const [deliveryOpen, setDeliveryOpen] = useState(false)
+  // Página Prémios: o "Como funciona" (automático, manual e taxas).
+  const [prizeHowOpen, setPrizeHowOpen] = useState(false)
 
   return <div className={styles.page} data-product-page data-embedded={embedded || !signedIn || undefined}>
     {!demo && <AutoRefresh seconds={60} />}
@@ -477,7 +480,12 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         {/* Depois de "Terminar sessão" já não há definições: a página volta ao início sozinha. */}
         {isOwner ? sandbox ? <DemoSandbox leaderboard={lb} rewards={rewards} avatar={avatar} onSave={edits => setDemoEdits(current => ({ ...current, ...edits }))}>{settingsContent}</DemoSandbox> : settingsContent : clipperSettings}
       </section> : view === 'money' ? <section className={styles.rulesPage} aria-labelledby="money-title">
-        <h2 id="money-title" className={styles.rulesTitle}>Prémios</h2>
+        {/* "Como funciona" pequeno à direita do título: o que é o automático e o manual, e as taxas. */}
+        <div className={styles.moneyTitleRow}>
+          <h2 id="money-title" className={styles.rulesTitle}>Prémios</h2>
+          {isOwner && <button type="button" className={styles.moneyHow} onClick={() => setPrizeHowOpen(true)} aria-haspopup="dialog"><Info size={14} strokeWidth={2} aria-hidden="true" />Como funciona</button>}
+        </div>
+        {isOwner && prizeHowOpen && <SettingsDrawer title="Como funciona" closeLabel="Fechar" onClose={() => setPrizeHowOpen(false)}><PrizeHowItWorks /></SettingsDrawer>}
         {/* Mês acabado e por entregar: "Finalizado", com os vencedores e os botões já ativos (Manual laranja, Automático branco). */}
         {isOwner && shownPrize && !shownPrize.processing && <>
           <h3 className={styles.moneyHeading}><HoloBadge>Finalizado · {shownPrize.periodName}</HoloBadge></h3>
