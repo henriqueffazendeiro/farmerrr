@@ -138,6 +138,15 @@ body {
   font-feature-settings: 'tnum';
 }
 
+/* Todos os botões do site (pop-ups, login, dashboard…) encolhem ligeiramente ao carregar.
+   Usa a propriedade "scale" (e não "transform") para não estragar botões que já têm transform. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active,
+  [role='button']:not([aria-disabled='true']):active {
+    scale: 0.97;
+  }
+}
+
 /* Entrada ao fazer scroll (como o "mc-reveal" do slideshow.sh): o bloco sobe e aparece ao entrar no ecrã.
    Só nos browsers com animações ligadas ao scroll; nos outros fica simplesmente visível. */
 @supports (animation-timeline: view()) {

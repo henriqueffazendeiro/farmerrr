@@ -7,27 +7,23 @@ import { Container } from '@/components/ui/container'
 const QUESTIONS = [
   {
     question: 'O que é o farmerrr?',
-    answer: 'É uma plataforma que transforma os clips da tua comunidade numa competição mensal. Ligamo-nos às principais plataformas de vídeo e de streaming para recolher automaticamente as estatísticas dos clips e das tuas lives, e reunimos tudo numa página pública: a classificação dos clippers, o alcance gerado e o desempenho de cada stream.',
+    answer: 'Uma plataforma que transforma os clips da tua comunidade numa competição mensal. Recolhemos sozinhos as estatísticas dos clips e das tuas lives e mostramos tudo numa página pública: a classificação dos clippers, o alcance e o desempenho de cada stream.',
   },
   {
     question: 'Como começo uma competição?',
-    answer: 'Crias a tua conta, defines o nome da página, os prémios e as regras, e partilhas o link com a tua comunidade. A partir daí, a classificação atualiza-se sozinha ao longo do mês. A configuração demora apenas 1 minuto.',
+    answer: 'Crias conta, defines o nome da página e os prémios e partilhas o link. A classificação atualiza-se sozinha ao longo do mês. Demora 1 minuto.',
   },
   {
     question: 'Como é que os clippers participam?',
-    answer: 'Abrem a tua página, carregam em “Participar” e ligam a conta onde publicam os clips. A partir desse momento, os clips publicados contam automaticamente para a competição, sem formulários nem envios manuais.',
+    answer: 'Abrem a tua página, carregam em “Participar” e ligam a conta onde publicam. A partir daí, os clips contam automaticamente.',
   },
   {
     question: 'Como funcionam os ratings?',
-    answer: 'É uma espécie de IMDb das tuas streams: cada live tem uma nota de 1 a 10, que junta os votos da comunidade (65%) e o desempenho dos clips dessa live face às tuas outras lives (35%). Para um clip contar, basta pôr o dia da live na descrição, por exemplo #20/11.',
+    answer: 'Cada live tem uma nota de 1 a 10: 65% vem dos votos da comunidade e 35% do desempenho dos clips face às tuas outras lives. Para um clip contar, basta pôr o dia da live na descrição, por exemplo #20/11.',
   },
   {
     question: 'Como são entregues os prémios?',
-    answer: 'Defines o prémio no início do mês, com um mínimo de 100 €, e ele fica público. No fim do mês escolhes como o entregar. Podes pagá-lo na plataforma, por cartão, MB WAY ou Multibanco, e cada vencedor levanta o seu para a conta bancária, de forma segura através do Stripe, já com a taxa e os custos descontados. Ou podes entregá-lo diretamente aos vencedores, pagar só a taxa do farmerrr pelo Stripe e marcar os prémios como entregues. O mês seguinte só avança depois de escolheres uma das duas opções.',
-  },
-  {
-    question: 'Qual é a taxa do farmerrr?',
-    answer: 'Usar o farmerrr é gratuito. Só há uma taxa sobre os prémios em dinheiro, e a percentagem desce à medida que o prémio sobe: 12% em 100 €, 5,2% em 300 €, 4,8% em 500 €, 4,3% em 1000 €, 3,1% em 2000 € e 2,3% em 5000 €. Se pagares pela plataforma, a taxa e 2,10 € de processamento do Stripe por vencedor saem do prémio, por isso nunca pagas mais do que o valor do prémio. Na página da competição, cada lugar mostra quanto o clipper recebe, no mínimo. Se entregares os prémios diretamente, pagas só a taxa. Os membros (200 €/ano) não pagam a taxa do farmerrr: só se descontam os custos do Stripe.',
+    answer: 'Defines o prémio no início do mês (mínimo 100 €). No fim, pagas na plataforma (cartão, MB WAY ou Multibanco) e cada vencedor levanta o seu pelo Stripe, ou entregas diretamente e pagas só a taxa. O mês seguinte só avança depois de escolheres.',
   },
 ]
 
@@ -57,7 +53,7 @@ export function FaqSection({ contained = false }: { contained?: boolean } = {}) 
                   </h3>
                   <div id={`faq-answer-${index}`} role="region" aria-labelledby={`faq-question-${index}`} aria-hidden={!isOpen} inert={!isOpen} className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
                     <div className="min-h-0 overflow-hidden">
-                      <p className="pb-5 text-[15px] leading-relaxed text-fg-muted">{answer}</p>
+                      <p className="pb-5 text-justify text-[15px] leading-relaxed text-fg-muted [hyphens:auto]" lang="pt">{answer}</p>
                     </div>
                   </div>
                 </div>
