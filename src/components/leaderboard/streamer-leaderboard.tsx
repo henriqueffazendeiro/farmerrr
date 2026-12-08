@@ -390,6 +390,42 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const myReward = myIndex >= 0 ? prizedPlaces.find(r => r.position === myPosition) : undefined
   const bottomTabs = headerTabs.map(tab => ({ ...tab, short: tab.label }))
   const activeHeaderTab = view
+  // Telemóvel: arrastar para os lados muda de página, pela ordem da barra de baixo (esquerda → direita).
+  // Ignora gestos que começam em zonas que já deslizam na horizontal (tabelas, carrosséis), em campos e em painéis.
+  const swipeRef = useRef({ order: bottomTabs.map(tab => tab.key), view, showView })
+  swipeRef.current = { order: bottomTabs.map(tab => tab.key), view, showView }
+  useEffect(() => {
+    if (embedded || !signedIn) return
+    let start: { x: number; y: number; t: number } | null = null
+    const scrollsSideways = (el: Element | null) => {
+      for (let node = el; node && node !== document.body; node = node.parentElement) {
+        if (node.matches('input, textarea, select, dialog, [role="dialog"]')) return true
+        const { overflowX } = getComputedStyle(node)
+        if ((overflowX === 'auto' || overflowX === 'scroll') && node.scrollWidth > node.clientWidth) return true
+      }
+      return false
+    }
+    const onStart = (event: TouchEvent) => {
+      const touch = event.touches[0]
+      start = event.touches.length === 1 && window.innerWidth <= 700 && !scrollsSideways(event.target as Element)
+        ? { x: touch.clientX, y: touch.clientY, t: Date.now() } : null
+    }
+    const onEnd = (event: TouchEvent) => {
+      if (!start) return
+      const touch = event.changedTouches[0]
+      const dx = touch.clientX - start.x
+      const dy = touch.clientY - start.y
+      const quick = Date.now() - start.t < 600
+      start = null
+      if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+      const { order, view: current, showView: go } = swipeRef.current
+      const next = order[order.indexOf(current) + (dx < 0 ? 1 : -1)]
+      if (next) go(next as typeof current)
+    }
+    window.addEventListener('touchstart', onStart, { passive: true })
+    window.addEventListener('touchend', onEnd, { passive: true })
+    return () => { window.removeEventListener('touchstart', onStart); window.removeEventListener('touchend', onEnd) }
+  }, [embedded, signedIn])
   // Avisos rápidos: "Sair" na demo e os botões de pagar com o mês ainda em andamento.
   const [notice, setNotice] = useState<{ id: number; message: string } | null>(null)
   const showNotice = (message: string) => setNotice({ id: Date.now(), message })
