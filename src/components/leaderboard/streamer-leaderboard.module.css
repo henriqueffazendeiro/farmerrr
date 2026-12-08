@@ -176,7 +176,7 @@
 }
 
 /* Barra de baixo (só no telemóvel), sempre visível. O fundo do selecionado desliza entre os itens. */
-.bottomBar { display: none; }
+.bottomBar { display: none; touch-action: none; }
 @media (max-width: 700px) {
   .page:not([data-embedded]) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .bottomBar { position: fixed; inset: auto 0 0; z-index: 40; display: flex; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));

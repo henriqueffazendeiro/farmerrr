@@ -32,6 +32,7 @@ import { InsightsDrawer, loadInsights } from './insights-drawer'
 import { DEMO_BLOCKED, DemoSandbox, type DemoEdits } from './demo-sandbox'
 import { Toast } from '@/components/ui/toast'
 import { HoloBadge } from '@/components/marketing/holo-badge'
+import { haptic } from '@/lib/haptic'
 import { HowItWorksMedia } from './how-it-works-media'
 import { streamerSignOutAction } from '@/lib/auth/actions'
 import { clipperSignOutAction } from '@/lib/clippers/actions'
@@ -296,6 +297,8 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     else if (next === 'settings') url.searchParams.set('pagina', settingsPage)
     else url.searchParams.delete('pagina')
     if (url.href !== window.location.href) window.history.pushState(null, '', url.pathname + url.search)
+    // Vibração subtil ao mudar de página (toque, arrastar para os lados ou pela barra de baixo).
+    if (next !== view) haptic()
     window.scrollTo({ top: 0, behavior: next === view ? 'smooth' : 'instant' })
   }
   // Prémios por entregar (período fechado no servidor): ao entrar, abre logo a página Prémios, onde estão os botões.
@@ -399,7 +402,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     let start: { x: number; y: number; t: number } | null = null
     const scrollsSideways = (el: Element | null) => {
       for (let node = el; node && node !== document.body; node = node.parentElement) {
-        if (node.matches('input, textarea, select, dialog, [role="dialog"]')) return true
+        if (node.matches('input, textarea, select, dialog, [role="dialog"], [data-scrub]')) return true
         const { overflowX } = getComputedStyle(node)
         if ((overflowX === 'auto' || overflowX === 'scroll') && node.scrollWidth > node.clientWidth) return true
       }
@@ -480,12 +483,18 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     {notice && <Toast key={notice.id} message={notice.message} onDone={() => setNotice(null)} />}
 
     {/* Telemóvel: barra fixa em baixo com Pagos/Ganhos, Regras, Definições/Conta e Início. */}
-    {!embedded && signedIn && <nav className={styles.bottomBar} aria-label="Páginas" style={{ '--tab': Math.max(0, bottomTabs.findIndex(tab => tab.key === activeHeaderTab)), '--tabs': bottomTabs.length, '--shown': bottomTabs.some(tab => tab.key === activeHeaderTab) ? 1 : 0 } as CSSProperties}>
+    {/* Arrastar o dedo pela barra vai mudando para a página que está por baixo dele. */}
+    {!embedded && signedIn && <nav className={styles.bottomBar} aria-label="Páginas" data-scrub onTouchMove={event => {
+      const touch = event.touches[0]
+      const key = touch && document.elementFromPoint(touch.clientX, touch.clientY)?.closest<HTMLElement>('[data-tab]')?.dataset.tab
+      const { view: current, showView: go } = swipeRef.current
+      if (key && key !== current) go(key as typeof current)
+    }} style={{ '--tab': Math.max(0, bottomTabs.findIndex(tab => tab.key === activeHeaderTab)), '--tabs': bottomTabs.length, '--shown': bottomTabs.some(tab => tab.key === activeHeaderTab) ? 1 : 0 } as CSSProperties}>
       <span className={styles.bottomIndicator} aria-hidden="true" />
       {bottomTabs.map(tab => {
         const current = tab.key === activeHeaderTab
         const content = <><tab.icon size={19} strokeWidth={1.6} aria-hidden="true" /><span>{tab.short}</span></>
-        return <button key={tab.key} type="button" onClick={tab.onClick} aria-haspopup={tab.panel ? 'dialog' : undefined} aria-current={current ? 'page' : undefined} className={styles.bottomTab}>{content}</button>
+        return <button key={tab.key} type="button" onClick={tab.onClick} aria-haspopup={tab.panel ? 'dialog' : undefined} aria-current={current ? 'page' : undefined} data-tab={tab.key} className={styles.bottomTab}>{content}</button>
       })}
     </nav>}
 
