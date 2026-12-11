@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { StreamerLeaderboard } from '@/components/leaderboard/streamer-leaderboard'
 import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard, sandboxPaidMonths, withSandboxLives } from '@/lib/leaderboards/public-data'
-import { SANDBOX_SLUG } from '@/lib/leaderboards/demo'
+import { PREVIEW_MEMBER_SLUGS, SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { liveDateFromCaption, type LiveClip } from '@/components/lives/live-clips'
 import { withPerformance } from '@/components/lives/scale'
 import { ALL_TIME, availablePeriods, currentPeriodEnd } from '@/lib/period'
@@ -143,7 +143,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member}
     isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={currentPeriodEnd(leaderboard)}
     clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} showPrizes={false} showSignOut={false} /> : undefined}
-    embedded={embed === '1'} signedIn={signedIn} verified={member || sandbox} clipperParticipantId={clipperData?.participantId}
+    embedded={embed === '1'} signedIn={signedIn} verified={member || sandbox || PREVIEW_MEMBER_SLUGS.includes(leaderboard.slug)} clipperParticipantId={clipperData?.participantId}
     paidContent={isOwner ? <StreamerPaidView months={paidMonths} /> : undefined}
     earningsContent={clipperEarnings}
     withdrawContent={clipperData?.prizes && !banned ? <ClipperWithdrawButton prizes={clipperData.prizes} account={clipperData.payoutAccount} slug={slug} /> : undefined} earningsOpen={clipperEarnings != null && clipperNotice != null}

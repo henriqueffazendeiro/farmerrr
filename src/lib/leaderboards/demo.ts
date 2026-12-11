@@ -11,6 +11,9 @@ export const DEMO_ID = 'demo-luisferreira'
  */
 export const SANDBOX_SLUG = 'streamer-demo'
 
+/** Pré-visualizações feitas para mostrar a um streamer (sem dono ainda): aparecem com o símbolo de membro. */
+export const PREVIEW_MEMBER_SLUGS = ['luisferreira']
+
 export function demoLeaderboard(): Leaderboard {
   const key = currentPeriodKey({ period_mode: 'monthly', timezone: 'Europe/Lisbon' })
   const [year, month] = key.split('-').map(Number)
