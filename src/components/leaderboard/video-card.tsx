@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Flame, Heart, MessageCircle, Play } from 'lucide-react'
+import { Flame, MessageCircle, Play } from 'lucide-react'
+import { TikTokHeart } from './tiktok-stat-icons'
 import { TikTokPlayer } from './tiktok-player'
 import type { VideoRow } from '@/lib/db/board'
 import { compactNumber, shortDate } from '@/lib/format'
@@ -81,7 +82,7 @@ export function VideoCard({
         </p>
         <div className="nums mt-auto flex items-center gap-3 pt-1 text-[11px] text-fg-subtle">
           <span className="inline-flex items-center gap-1">
-            <Heart className="h-3 w-3" strokeWidth={2} />
+            <TikTokHeart size={12} />
             {compactNumber(video.latest_likes)}
           </span>
           <span className="inline-flex items-center gap-1">

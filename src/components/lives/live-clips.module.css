@@ -23,8 +23,8 @@
 .panel .shade { position: absolute; inset: 0; background: linear-gradient(to top, #000e 0%, #0005 32%, transparent 62%), linear-gradient(to left, #0005, transparent 35%); pointer-events: none; }
 .panel .badges { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; align-items: stretch; justify-content: space-between; flex-wrap: wrap; gap: 6px; pointer-events: none; z-index: 1; }
 .panel .topBadge { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 26px; height: 26px; padding: 0; flex-shrink: 0; border-radius: var(--radius-ui); background: #fff; color: #000; font-size: 10px; line-height: 15px; font-weight: 900; text-transform: uppercase; box-shadow: 0 4px 6px #0002; }
-.panel .views { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 4px 10px; border: 0; border-radius: var(--radius-ui); background: #27272a; color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; backdrop-filter: blur(12px); }
-.panel .views svg { color: #a1a1aa; }
+.panel .views { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 0; border: 0; background: none; color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; text-shadow: 0 1px 3px rgb(0 0 0 / .7); }
+.panel .views svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / .7)); }
 .panel .playOverlay { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; cursor: pointer; transition: none; }
 .panel .playOverlay:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
 .preview { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 16px; border: 0; border-radius: var(--radius-ui); background: #141417; color: #fff; }
@@ -53,7 +53,7 @@
   .panel .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .panel .badges { top: 8px; left: 8px; right: 8px; gap: 4px; }
   .panel .topBadge { width: 22px; height: 22px; font-size: 9px; }
-  .panel .views { gap: 3px; padding: 2px 6px; font-size: 10px; line-height: 14px; }
+  .panel .views { gap: 3px; font-size: 10px; line-height: 14px; }
   .panel .views svg { width: 11px; height: 11px; }
   .panel .authorRow { left: 8px; right: 40px; bottom: 10px; gap: 4px; }
   .panel .author { gap: 5px; }

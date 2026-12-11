@@ -1,5 +1,5 @@
 import Image from 'next/image'
-import { Eye } from 'lucide-react'
+import { TikTokPlay } from '@/components/leaderboard/tiktok-stat-icons'
 import { compactNumber } from '@/lib/format'
 import { formatCount } from './scale'
 import type { LiveClip } from './live-clips'
@@ -17,7 +17,7 @@ export function ClipCard({ clip, top = false, onPlay }: { clip: LiveClip; top?: 
       <div className={styles.shade} />
       <div className={styles.badges}>
         {top && <span className={styles.topBadge}>#1</span>}
-        <span className={styles.views} aria-label={`${formatCount(clip.views)} visualizações`}><Eye size={14} />{compactNumber(clip.views)}</span>
+        <span className={styles.views} aria-label={`${formatCount(clip.views)} visualizações`}><TikTokPlay size={14} />{compactNumber(clip.views)}</span>
       </div>
       <button type="button" className={styles.playOverlay} onClick={onPlay} aria-label={`Assistir: ${clip.title}`} aria-haspopup="dialog" />
       <div className={styles.metrics}>

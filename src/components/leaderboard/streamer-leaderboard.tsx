@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { LivesView } from '@/components/lives/LivesView'
 import type { Live } from '@/components/lives/scale'
 import type { LiveClip } from '@/components/lives/live-clips'
-import { BadgeCheck, BookOpen, Clock, House, Eye, Film, Gift, Heart, Info, LogOut, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, BookOpen, Clock, House, Gift, Info, LogOut, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { TikTokFollow, TikTokHeart, TikTokPlay, TikTokShare } from './tiktok-stat-icons'
 import type { DuePrize } from '@/lib/prizes/model'
 import { PrizeDeliveryDrawer, PrizeDueBanner } from '@/components/prizes/prize-due'
 import { PrizeHowItWorks } from '@/components/prizes/prize-how'
@@ -586,12 +587,13 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         </section>}
 
         <section className={summary.stats} aria-label="Estatísticas da competição">
-          {[{ label: 'Views da comunidade', shortLabel: 'Views', value: totals.total_views, compact: true, detail: periodLabel(periodKey), icon: Eye, tone: 'orange' },
-            { label: 'Clips publicados', shortLabel: 'Clips', value: totals.total_clips, compact: false, detail: 'Momentos que ficaram', icon: Film, tone: 'blue' },
-            { label: 'Clippers na corrida', shortLabel: 'Clippers', value: totals.active_clippers, compact: false, detail: 'Juntos pelo mesmo objetivo', icon: Users, tone: 'green' },
-            { label: 'Likes nos clips', shortLabel: 'Likes', value: totals.total_likes, compact: true, detail: 'O apoio da comunidade', icon: Heart, tone: 'pink' }].map(stat => {
+          {[{ label: 'Views da comunidade', shortLabel: 'Views', value: totals.total_views, compact: true, detail: periodLabel(periodKey), icon: TikTokPlay },
+            { label: 'Clips publicados', shortLabel: 'Clips', value: totals.total_clips, compact: false, detail: 'Momentos que ficaram', icon: TikTokShare },
+            // Soma dos seguidores no TikTok das contas dos clippers que aparecem neste período.
+            { label: 'Seguidores totais', shortLabel: 'Seguidores', value: clippers.reduce((sum, row) => sum + (row.followerCount ?? 0), 0), compact: true, detail: 'Dos clippers no TikTok', icon: TikTokFollow },
+            { label: 'Likes nos clips', shortLabel: 'Likes', value: totals.total_likes, compact: true, detail: 'O apoio da comunidade', icon: TikTokHeart }].map(stat => {
               const content = <>
-              <span className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={14} /></span></span>
+              <span className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={20} /></span></span>
               <strong><AnimatedNumber value={stat.value} compact={stat.compact} /></strong><span>{stat.detail}</span>
               </>
               // Só o streamer abre as estatísticas; para os outros os cartões continuam só informativos.
