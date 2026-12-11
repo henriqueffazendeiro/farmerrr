@@ -25,7 +25,7 @@ export const revalidate = 60
 
 type Props = {
   params: Promise<{ slug: string }>
-  searchParams: Promise<{ periodo?: string; ordem?: string; criada?: string; entrou?: string; premios?: string; valor?: string; embed?: string }>
+  searchParams: Promise<{ periodo?: string; ordem?: string; criada?: string; entrou?: string; premios?: string; valor?: string; embed?: string; visao?: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -38,14 +38,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PublicLeaderboardPage({ params, searchParams }: Props) {
   const { slug } = await params
-  const { periodo, ordem, criada, entrou, premios, valor, embed } = await searchParams
+  const { periodo, ordem, criada, entrou, premios, valor, embed, visao } = await searchParams
   const leaderboard = await getLeaderboardBySlug(slug)
   if (!leaderboard) notFound()
   const periods = availablePeriods(leaderboard)
   const periodKey = ordem !== 'media' && periodo && periods.includes(periodo) ? periodo : periods[0]
   const demo = isDemoLeaderboard(leaderboard.id)
   // Página de demonstração aberta a todos: sem dono, sem conta de clipper, sem pagamentos. Cada visitante vê-a como o streamer.
-  const sandbox = leaderboard.slug === SANDBOX_SLUG
+  const demoPage = leaderboard.slug === SANDBOX_SLUG
+  // Pré-visualização para mostrar a um streamer (?visao=streamer): a página dele vista como dono, travada como a demo,
+  // mas sem nada inventado (lives e meses pagos são os reais).
+  const ownerPreview = PREVIEW_MEMBER_SLUGS.includes(leaderboard.slug) && visao === 'streamer'
+  const sandbox = demoPage || ownerPreview
   const creatorPromise = getCreatorOf(leaderboard)
   const userPromise = demo || sandbox ? Promise.resolve(null) : getCurrentUser()
   // As definições começam a carregar assim que se sabe que é o dono,
@@ -91,7 +95,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     demo ? Promise.resolve(null) : getCreatorPlatform(leaderboard.creator_id),
   ])
   // Demo: lives inventadas nos últimos dias, para a página nunca parecer parada.
-  const baseLives = sandbox ? withSandboxLives(storedLives, leaderboard.timezone || 'Europe/Lisbon') : storedLives
+  const baseLives = demoPage ? withSandboxLives(storedLives, leaderboard.timezone || 'Europe/Lisbon') : storedLives
   const isOwner = sandbox || settingsContent !== undefined
   const { clippers, totals } = datasets[periodKey]
   const avatars = new Map(Object.values(datasets).flatMap(set => set.clippers).map(row => [row.participantId, row.avatarUrl]))
@@ -131,7 +135,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const signedIn = sandbox || clipperData != null || (await userPromise) != null
   // Painel "Pagos" do streamer (ícone de dinheiro): os meses de prémios já pagos ou entregues.
   // Demo: um histórico inventado, com os clippers da própria demo.
-  const paidMonths = sandbox ? sandboxPaidMonths(Object.values(datasets).flatMap(set => set.clippers), leaderboard.timezone || 'Europe/Lisbon')
+  const paidMonths = demoPage ? sandboxPaidMonths(Object.values(datasets).flatMap(set => set.clippers), leaderboard.timezone || 'Europe/Lisbon')
     : isOwner ? await paidPrizeMonths(leaderboard.id)
     .catch(error => { console.error('[paid prizes]', error instanceof Error ? error.message : error); return [] }) : []
   // Painel "Ganhos" do clipper (ícone de dinheiro), separado da Conta.
