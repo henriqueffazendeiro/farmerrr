@@ -31,11 +31,11 @@
 .podiumBlock { --depth: 32px; position: relative; display: grid; place-items: start center; width: 100%; height: 115px; margin-top: 36px; padding-top: 17px; }
 .podiumSurface { position: absolute; left: 0; top: calc(-1 * var(--depth)); width: 100%; height: calc(100% + var(--depth)); overflow: visible; pointer-events: none; }
 .podiumWreath { position: absolute; top: 14px; width: 96px; height: 76px; color: #45454d; }
-.podiumNumber { position: relative; z-index: 1; padding-top: 6px; font-size: 48px; line-height: 1; font-weight: 850; color: #85858f; }
+.podiumNumber { position: relative; z-index: 1; padding-top: 1px; font-size: 48px; line-height: 1; font-weight: 850; color: #85858f; }
 .podiumPlace1 { z-index: 2; }
 .podiumPlace1 .podiumRing { border-color: #dfb073; }
 .podiumPlace1 .podiumBlock { --depth: 24px; height: 158px; }
-.podiumPlace1 .podiumWreath { color: #ffe57a; filter: drop-shadow(0 0 6px #ffe48199); }
+.podiumPlace1 .podiumWreath { filter: drop-shadow(0 0 2px #ffe7a6cc) drop-shadow(0 0 7px #f5cb6e73); }
 .podiumPlace1 .podiumNumber { color: #fff2ad; text-shadow: 0 0 18px #ffe575; }
 .podiumPlace3 .podiumBlock { --depth: 36px; height: 99px; }
 .podiumPlace3 .podiumRing { border-color: #d9b58f; }
@@ -64,7 +64,11 @@
 .positionNumber { position: relative; font-size: 13px; font-weight: 650; }
 .positionWreath { position: absolute; width: 40px; height: 34px; color: #52525b; }
 .position.rank1, .position.rank2, .position.rank3 { border-color: transparent; color: #fff; }
-.rank1 .positionWreath { color: #ffe277; filter: drop-shadow(0 0 4px #ffd95855); }
+.rank1 .positionNumber, .rank2 .positionNumber, .rank3 .positionNumber { top: -2px; }
+.rank1 .positionWreath { filter: drop-shadow(0 0 1px #ffe7a6aa) drop-shadow(0 0 4px #f5cb6e55); }
+/* Coroa do 1.º: folhas douradas com contorno e caule creme. No 2.º e 3.º o contorno é cinzento escuro (tabela e pódio). */
+.rank1 .positionWreath, .podiumPlace1 .podiumWreath { --laurel-edge: #fff1c9; color: #ecb000; }
+.rank2 .positionWreath, .rank3 .positionWreath, .podiumPlace2 .podiumWreath, .podiumPlace3 .podiumWreath { --laurel-edge: #52525b; }
 .rank2 .positionWreath { color: #b0b0ba; }
 .clipperCell { display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0; text-align: left; background: transparent; }
 .clipperCell > span { width: 38px; height: 38px; border: 0; }
