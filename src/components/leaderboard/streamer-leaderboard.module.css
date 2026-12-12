@@ -220,10 +220,11 @@
 /* Início: o invólucro não mexe no layout (display: contents). Ao voltar de outra página, cada bloco sobe e aparece,
    um a seguir ao outro, como os quadrados do Manual. */
 .homeStill, .homeEnter { display: contents; }
-.homeEnter > * { opacity: 0; transform: translateY(10px); animation: homeRise 500ms var(--ease-out-quint) forwards; }
-.homeEnter > :nth-child(2) { animation-delay: 50ms; }
-.homeEnter > :nth-child(3) { animation-delay: 100ms; }
-.homeEnter > :nth-child(4) { animation-delay: 150ms; }
-.homeEnter > :nth-child(n+5) { animation-delay: 200ms; }
+/* Prémios e Definições/Conta: os blocos entram da mesma forma ao abrir a página. */
+.homeEnter > *, .pageEnter > * { opacity: 0; transform: translateY(10px); animation: homeRise 500ms var(--ease-out-quint) forwards; }
+.homeEnter > :nth-child(2), .pageEnter > :nth-child(2) { animation-delay: 50ms; }
+.homeEnter > :nth-child(3), .pageEnter > :nth-child(3) { animation-delay: 100ms; }
+.homeEnter > :nth-child(4), .pageEnter > :nth-child(4) { animation-delay: 150ms; }
+.homeEnter > :nth-child(n+5), .pageEnter > :nth-child(n+5) { animation-delay: 200ms; }
 @keyframes homeRise { to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .homeEnter > * { opacity: 1; transform: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .homeEnter > *, .pageEnter > * { opacity: 1; transform: none; animation: none; } }

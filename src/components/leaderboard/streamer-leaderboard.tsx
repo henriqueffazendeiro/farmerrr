@@ -34,7 +34,6 @@ import { DEMO_BLOCKED, DemoSandbox, type DemoEdits } from './demo-sandbox'
 import { Toast } from '@/components/ui/toast'
 import { HoloBadge } from '@/components/marketing/holo-badge'
 import { haptic } from '@/lib/haptic'
-import { HowItWorksMedia } from './how-it-works-media'
 import { RulesPage, type JoinPreviewState } from './rules-page'
 import { streamerSignOutAction } from '@/lib/auth/actions'
 import { clipperSignOutAction } from '@/lib/clippers/actions'
@@ -295,8 +294,6 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     url.searchParams.set('pagina', 'premios')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }, [openEarningsFirst])
-  // Demonstração: a imagem/vídeo do "Como funciona" fica só neste ecrã (sobrevive a fechar e abrir a janela).
-  const [demoHowMedia, setDemoHowMedia] = useState<{ url: string; kind: 'image' | 'video' } | null | undefined>(undefined)
   const [insightsOpen, setInsightsOpen] = useState(false)
   const [selectedClipper, setSelectedClipper] = useState<ClipperRow | null>(null)
   const [banTarget, setBanTarget] = useState<ClipperRow | null>(null)
@@ -630,15 +627,11 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
 
     <main className={styles.main}>
       <h1 className={styles.srOnly}>{lb.name} · {name}</h1>
-      {view === 'rules' ? <RulesPage slug={lb.slug} prizeBox={prizeBoxPreview} clips={exampleClips} renderPreview={renderJoinPreview} renderClimb={step => <ClimbTable top={byViews.slice(0, 5)} step={step} />} className={styles.rulesPage} title={<h2 id="rules-title" className={styles.rulesTitle}>Como funciona</h2>}>
-        <HowItWorksMedia leaderboardId={lb.id}
-          initial={sandbox && demoHowMedia !== undefined ? demoHowMedia : lb.how_media_url ? { url: lb.how_media_url, kind: lb.how_media_type === 'video' ? 'video' : 'image' } : null}
-          editable={isOwner && (sandbox || (!demo && 'how_media_url' in lb))} sandbox={sandbox} onChange={sandbox ? setDemoHowMedia : undefined} />
-      </RulesPage> : view === 'settings' ? <section className={`${styles.rulesPage} ${styles.settingsPage}`} aria-labelledby="settings-title">
+      {view === 'rules' ? <RulesPage slug={lb.slug} prizeBox={prizeBoxPreview} clips={exampleClips} renderPreview={renderJoinPreview} renderClimb={step => <ClimbTable top={byViews.slice(0, 5)} step={step} />} className={styles.rulesPage} title={<h2 id="rules-title" className={styles.rulesTitle}>Como funciona</h2>} /> : view === 'settings' ? <section className={`${styles.rulesPage} ${styles.settingsPage} ${styles.pageEnter}`} aria-labelledby="settings-title">
         <h2 id="settings-title" className={styles.rulesTitle}>{isOwner ? 'Definições' : 'Conta'}</h2>
         {/* Depois de "Terminar sessão" já não há definições: a página volta ao início sozinha. */}
         {isOwner ? sandbox ? <DemoSandbox leaderboard={lb} rewards={rewards} avatar={avatar} onSave={edits => setDemoEdits(current => ({ ...current, ...edits }))}>{settingsContent}</DemoSandbox> : settingsContent : clipperSettings}
-      </section> : view === 'money' ? <section className={styles.rulesPage} aria-labelledby="money-title">
+      </section> : view === 'money' ? <section className={`${styles.rulesPage} ${styles.pageEnter}`} aria-labelledby="money-title">
         {/* "Como funciona" pequeno à direita do título: o que é o automático e o manual, e as taxas. */}
         <div className={styles.moneyTitleRow}>
           <h2 id="money-title" className={styles.rulesTitle}>Prémios</h2>
