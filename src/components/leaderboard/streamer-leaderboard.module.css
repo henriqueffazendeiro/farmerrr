@@ -220,11 +220,16 @@
 /* Início: o invólucro não mexe no layout (display: contents). Ao voltar de outra página, cada bloco sobe e aparece,
    um a seguir ao outro, como os quadrados do Manual. */
 .homeStill, .homeEnter { display: contents; }
-/* Prémios e Definições/Conta: os blocos entram da mesma forma ao abrir a página. */
-.homeEnter > *, .pageEnter > * { opacity: 0; transform: translateY(10px); animation: homeRise 500ms var(--ease-out-quint) forwards; }
+/* Prémios e Definições/Conta: os blocos entram da mesma forma ao abrir a página.
+   O estado de partida só vale durante a animação (fill backwards): no fim não fica transform nenhum, senão as barras
+   fixas lá dentro (ex.: "Sem alterações" das definições) deixavam de ficar presas ao ecrã. Nessas páginas só desvanece
+   (sem subir), para essas barras não se mexerem durante a entrada. */
+.homeEnter > * { animation: homeRise 500ms var(--ease-out-quint) backwards; }
+.pageEnter > * { animation: pageFade 450ms ease-out backwards; }
 .homeEnter > :nth-child(2), .pageEnter > :nth-child(2) { animation-delay: 50ms; }
 .homeEnter > :nth-child(3), .pageEnter > :nth-child(3) { animation-delay: 100ms; }
 .homeEnter > :nth-child(4), .pageEnter > :nth-child(4) { animation-delay: 150ms; }
 .homeEnter > :nth-child(n+5), .pageEnter > :nth-child(n+5) { animation-delay: 200ms; }
-@keyframes homeRise { to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .homeEnter > *, .pageEnter > * { opacity: 1; transform: none; animation: none; } }
+@keyframes homeRise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pageFade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .homeEnter > *, .pageEnter > * { animation: none; } }
