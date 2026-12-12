@@ -66,6 +66,5 @@
 }
 
 /* Mural: 2 filas visíveis, o resto com scroll dentro da caixa. */
-.panel .scroller { overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
-.panel .scroller[data-at-end="true"] { -webkit-mask-image: none; mask-image: none; }
+.panel .scroller { overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
 .panel .scroller::-webkit-scrollbar { display: none; }
