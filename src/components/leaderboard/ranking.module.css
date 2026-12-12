@@ -113,3 +113,11 @@
 }
 
 .howItWorks { background: none; color: #e8bd2d; text-decoration: underline; text-underline-offset: 3px; font-size: 12px; font-weight: 650; }
+
+/* Tabela em miniatura do "Como funciona" (Sobe na classificação): só Rank, Clipper e Views. */
+.climbTable { width: 100%; pointer-events: none; user-select: none; }
+.climbTable .table { min-width: 0; width: 100%; }
+.climbTable .table th:first-child { width: 46px; }
+.climbTable .table th:nth-child(3) { width: 96px; }
+.climbTable .table th { white-space: nowrap; }
+.climbTable .table td { height: 57px; padding-top: 8px; padding-bottom: 8px; }

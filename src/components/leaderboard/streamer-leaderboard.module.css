@@ -28,6 +28,11 @@
 .iconButton:hover:not(:disabled) { color: #fff; background: #232327; }
 .primaryButton { min-height: 37px; display: inline-flex; align-items: center; justify-content: center; gap: 18px; padding: 9px 16px; color: #fff; font-size: 12px; font-weight: 600; background: #252529; border: 0; border-radius: var(--radius-ui); }
 .primaryButton:hover { background: #343439; }
+/* Manual / Início (sem sessão iniciada): o ícone num quadrado, como os separadores do cabeçalho com o fundo do selecionado. */
+.manualTab { display: inline-flex; align-items: center; justify-content: center; width: var(--identity-height); height: var(--identity-height); flex-shrink: 0;
+  border: 0; border-radius: var(--radius-ui); background: #252529; color: #b7b7c0; cursor: pointer; transition: background .15s, color .15s; }
+.manualTab:hover { color: #fff; }
+.manualTab:hover { background: #343439; }
 .main { max-width: 1100px; margin: 0 auto; padding: 0 32px; }
 .main > section:first-of-type:not([aria-label="Fim da competição"]) { margin-top: 32px; }
 .liveDot { position: relative; display: inline-flex; width: 8px; height: 8px; border-radius: 50%; background: #6fa790; flex-shrink: 0; }
@@ -143,7 +148,6 @@
 .rulesSteps strong { display: block; color: var(--color-fg); font-size: 15px; line-height: 1.4; }
 .rulesSteps p { margin: 2px 0 0; color: var(--color-fg-muted); font-size: 14px; line-height: 1.6; }
 .rulesSteps b { color: var(--color-fg); font-weight: 600; }
-.rulesWarning { margin: 24px 0 0; padding: 12px 14px; border-radius: var(--radius-ui); background: var(--color-surface-2); color: #c4c4ce; font-size: 13px; line-height: 1.5; }
 @keyframes rulesDialogEnter { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes rulesBackdropEnter { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .page *, .page *::before, .page *::after, .rulesDialog::backdrop { transition: none !important; animation: none !important; } }
@@ -208,3 +212,18 @@
 .verified::after { content: attr(data-tip); position: absolute; z-index: 60; top: 50%; left: calc(100% + 6px); padding: 4px 8px; border-radius: var(--radius-ui); background: #26262b; color: #fff;
   font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; opacity: 0; transform: translate(-2px, -50%); transition: opacity .15s, transform .15s; pointer-events: none; }
 .verified:hover::after { opacity: 1; transform: translate(0, -50%); }
+
+/* Como funciona: o total em prémios do mês, grande, no último quadrado. */
+.rulesPrize { margin: 0; padding: 28px 0; color: var(--color-fg); font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; text-align: center; }
+@media (max-width: 640px) { .rulesPrize { padding: 16px 0; font-size: 30px; } }
+
+/* Início: o invólucro não mexe no layout (display: contents). Ao voltar de outra página, cada bloco sobe e aparece,
+   um a seguir ao outro, como os quadrados do Manual. */
+.homeStill, .homeEnter { display: contents; }
+.homeEnter > * { opacity: 0; transform: translateY(10px); animation: homeRise 500ms var(--ease-out-quint) forwards; }
+.homeEnter > :nth-child(2) { animation-delay: 50ms; }
+.homeEnter > :nth-child(3) { animation-delay: 100ms; }
+.homeEnter > :nth-child(4) { animation-delay: 150ms; }
+.homeEnter > :nth-child(n+5) { animation-delay: 200ms; }
+@keyframes homeRise { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .homeEnter > * { opacity: 1; transform: none; animation: none; } }

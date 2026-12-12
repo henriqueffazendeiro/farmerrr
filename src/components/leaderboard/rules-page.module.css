@@ -1,0 +1,127 @@
+/* Página "Como funciona" (?pagina=regras): grelha de cartões, cada um com a regra em cima (frase forte + contexto)
+   e um ecrã pequeno do site em baixo. Mesmas cores e arredondamentos dos cartões de Prémios. */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.card { display: flex; flex-direction: column; gap: 20px; min-height: 330px; padding: 24px; border-radius: var(--radius-ui); background: #141417; opacity: 0; transform: translateY(10px); animation: rise 500ms var(--ease-out-quint) forwards; }
+.cardWide { grid-column: span 2; }
+.cardFull { grid-column: 1 / -1; min-height: 0; }
+.prizeBox { width: 100%; pointer-events: none; user-select: none; }
+.prizeBox h3:first-child { margin-top: 0; }
+.card:nth-child(2) { animation-delay: 50ms; } .card:nth-child(3) { animation-delay: 100ms; } .card:nth-child(4) { animation-delay: 150ms; }
+.card:nth-child(5) { animation-delay: 200ms; } .card:nth-child(6) { animation-delay: 250ms; }
+.cardText { max-width: 440px; margin: 0; color: var(--color-fg-muted); font-size: 18px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.4; }
+.cardText strong { color: var(--color-fg); font-weight: 650; }
+.cardText b { color: var(--color-brand-bright); font-weight: 600; }
+.demo { flex: 1; display: grid; place-items: center; min-height: 150px; padding: 16px; border-radius: var(--radius-ui); background: var(--color-canvas); }
+/* Como no slideshow.sh: abaixo da largura do site, menos colunas e os quadrados empilham; no telemóvel, uma coluna
+   com menos margem por dentro. Tablet: 2 colunas (a janela e os Prémios ocupam a linha toda; telemóvel+clip, clip+tabela). */
+@media (max-width: 880px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .cardWide { grid-column: auto; }
+  .card { min-height: 0; padding: 24px 20px; }
+  .cardBare { padding: 12px; }
+  .cardText { font-size: 16px; }
+  .demoPhone { margin: 0 -20px; }
+  /* O telemóvel fica cortado mais cedo: o loading sobe para a parte que se vê. */
+  .phoneScreen .tiktokLoading { align-items: flex-start; padding-top: 95cqw; }
+}
+
+/* 1. Participar: o desenho da janela "T3 Code" do slideshow.sh, com as cores e os cantos do site. */
+.cardBare { padding: 14px; }
+.demoBare { flex: 1; display: flex; min-height: 0; }
+.win { --w-fg: var(--color-fg); --w-muted: var(--color-fg-muted); --w-subtle: var(--color-fg-subtle); --w-green: var(--color-brand);
+  display: flex; flex-direction: column; width: 100%; min-height: 470px; overflow: hidden; border-radius: var(--radius-ui); background: var(--color-surface-3); color: var(--w-fg); font-size: 16px; line-height: 1.5;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .4), 0 16px 32px -16px rgba(0, 0, 0, .7); }
+.winBar { position: relative; display: flex; align-items: center; justify-content: center; flex: none; height: 40px; padding: 0 16px; border-bottom: 1px solid rgba(255, 255, 255, .1); color: var(--w-muted); font-size: 13px; line-height: 19.5px; }
+.winDots { position: absolute; left: 16px; display: flex; gap: 6px; }
+.winDots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, .15); }
+/* Página do streamer em miniatura: a verdadeira, desenhada a 1000px e reduzida. */
+.mini { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--color-canvas); }
+.miniZoom { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 1000ms cubic-bezier(.65, 0, .25, 1); }
+/* Sem will-change: com ele o browser guarda a imagem da página no tamanho pequeno e, ao aproximar, fica desfocada. */
+.miniPage { transform-origin: 0 0; pointer-events: none; user-select: none; }
+/* Ao aproximar, a linha do cabeçalho desaparece para só se ver o botão. */
+.miniPage header { transition: border-color 600ms ease; }
+.zoomedIn .miniPage header { border-bottom-color: transparent; }
+.previewJoin { transition: transform .12s; }
+.pressed { transform: scale(.92); }
+.cursor { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; transition: transform 1000ms cubic-bezier(.65, 0, .25, 1); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
+.cursor svg { display: block; }
+@media (max-width: 640px) { .win { min-height: 560px; } }
+/* O toque no "Participar" (telemóvel): um círculo que aparece e se desfaz. */
+.tap { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 255, 255, .35); opacity: 0; transform: scale(.4); pointer-events: none; }
+.tapOn { animation: joinTap 500ms ease-out; }
+@keyframes joinTap { 0% { opacity: .9; transform: scale(.4); } 100% { opacity: 0; transform: scale(1.3); } }
+@keyframes stepIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* 2. Uma conta, um streamer: telemóvel no ecrã de bloqueio, cortado pelo fundo do cartão. */
+.cardPhone { padding-bottom: 0; overflow: hidden; }
+/* O telemóvel fica por cima (absoluto) para não esticar o cartão: a altura vem da fila, e o resto é cortado. */
+.demoPhone { position: relative; flex: 1; min-height: 300px; overflow: hidden; margin: 0 -24px; }
+/* iPhone prateado: a moldura é um SVG nas medidas reais (1350 x 2760); o ecrã fica no buraco, com os cantos do ecrã. */
+.phone { position: absolute; top: 4px; left: 24px; right: 24px; aspect-ratio: 1350 / 2760; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .55)); }
+.phoneFrame { position: absolute; inset: 0; width: 100%; height: 100%; }
+.phoneScreen { position: absolute; top: 2.5%; bottom: 2.46%; left: 5.33%; right: 5.33%; overflow: hidden; border-radius: 17.8% / 8.2%; background: #000; color: #fff; container-type: inline-size; }
+.phoneIsland { position: absolute; top: 3.6cqw; left: 50%; z-index: 1; width: 29.9cqw; height: 8.8cqw; border-radius: 999px; background: #000; transform: translateX(-50%); }
+
+/* Página "Entrar no TikTok" dentro do telemóvel (as cores do próprio TikTok, para se reconhecer). */
+.loginStatus { position: absolute; top: 4.6cqw; left: 9cqw; right: 8cqw; z-index: 2; display: flex; justify-content: space-between; color: #000; font-size: 4.4cqw; font-weight: 650; }
+.loginStatusIcons { display: flex; align-items: center; gap: 1.4cqw; }
+.loginStatusIcons svg { display: block; height: auto; fill: currentColor; }
+.login { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 15cqw 5.5cqw 6cqw; background: #fff; color: #161823; }
+.loginTop { display: flex; justify-content: space-between; color: #161823; }
+.loginTop svg { width: 6cqw; height: 6cqw; }
+.loginTitle { margin: 7cqw 0 0; font-size: 8.6cqw; font-weight: 700; line-height: 1.2; text-align: center; }
+.loginSub { margin: 3cqw 2cqw 0; color: rgba(22, 24, 35, .5); font-size: 4cqw; line-height: 1.35; text-align: center; }
+.loginOptions { display: grid; gap: 3cqw; margin-top: 7cqw; }
+.loginOption { position: relative; display: flex; align-items: center; justify-content: center; height: 14cqw; padding: 0 9cqw; overflow: hidden; border: 1px solid rgba(22, 24, 35, .12); border-radius: 2cqw; font-size: 3.5cqw; font-weight: 600; text-align: center; white-space: nowrap; transition: background .12s, transform .12s; }
+.loginOptionPressed { background: rgba(22, 24, 35, .06); transform: scale(.98); }
+.loginIcon { position: absolute; left: 3.4cqw; display: grid; place-items: center; width: 5.2cqw; height: 5.2cqw; }
+.loginIcon svg { width: 100%; height: 100%; }
+.loginTap { position: absolute; top: 50%; left: 50%; width: 12cqw; height: 12cqw; border-radius: 50%; background: rgba(22, 24, 35, .18); transform: translate(-50%, -50%); animation: tap 300ms ease-out both; }
+@keyframes tap { from { opacity: 1; transform: translate(-50%, -50%) scale(.4); } to { opacity: 0; transform: translate(-50%, -50%) scale(2.4); } }
+/* Loading do TikTok: bola turquesa e bola vermelha a trocar de lugar, por cima da página. */
+.tiktokLoading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .9); opacity: 0; pointer-events: none; transition: opacity .4s; }
+.tiktokLoadingOn { opacity: 1; }
+.tiktokLoading i { width: 5.2cqw; height: 5.2cqw; margin: 0 -.6cqw; border-radius: 50%; mix-blend-mode: multiply; }
+.tiktokLoading i:first-child { background: #25f4ee; animation: tiktokLeft 900ms ease-in-out infinite; }
+.tiktokLoading i:last-child { background: #fe2c55; animation: tiktokRight 900ms ease-in-out infinite; }
+@keyframes tiktokLeft { 0%, 100% { transform: translateX(0) scale(1); } 50% { transform: translateX(4.6cqw) scale(.85); } }
+@keyframes tiktokRight { 0%, 100% { transform: translateX(0) scale(1); } 50% { transform: translateX(-4.6cqw) scale(1.1); } }
+
+/* 3–5. Os três cartões do meio: um painel em baixo, como no slideshow.sh, com as cores e os cantos do site. */
+.climbDemo { width: 100%; }
+.demoBottom { flex: 1; display: flex; align-items: flex-end; }
+/* Clip do TikTok: a imagem aproxima-se da descrição (canto de baixo à esquerda). */
+.clip { position: relative; width: 100%; height: 380px; overflow: hidden; border-radius: var(--radius-ui); background: #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06); }
+.clipZoom { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 1000ms cubic-bezier(.65, 0, .25, 1); }
+.clipVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: radial-gradient(80% 50% at 60% 35%, rgba(250, 201, 128, .55), transparent 70%), linear-gradient(170deg, #3a2610 0%, #1a1208 45%, #0b0906 100%); }
+.clipShade { position: absolute; inset: 0; background: linear-gradient(transparent 50%, rgba(0, 0, 0, .7)); }
+.clipRail { position: absolute; right: 8px; bottom: 54px; display: grid; justify-items: center; gap: 12px; color: #fff; }
+.clipRail > span { display: grid; justify-items: center; gap: 2px; }
+.clipRail small { font-size: 8.5px; font-weight: 600; opacity: .9; }
+.clipAvatar { width: 30px; height: 30px; object-fit: cover; border: 1.5px solid #fff; border-radius: 50%; background: linear-gradient(135deg, var(--color-brand-bright), var(--color-brand-deep)); }
+.clipCaption { position: absolute; left: 10px; right: 52px; bottom: 16px; color: #fff; }
+/* A descrição fica numa linha curta, para o # caber à vista quando a imagem se aproxima. */
+.clipText { display: inline-block; max-width: 40%; overflow: hidden; vertical-align: bottom; white-space: nowrap; text-overflow: ellipsis; }
+.clipCaption strong { font-size: 12px; }
+.clipCaption p { margin: 3px 0 0; font-size: 11px; line-height: 1.35; }
+.clipCaption b { position: relative; color: #fff; font-weight: 700; }
+.clipProgress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, rgba(255, 255, 255, .9) 35%, rgba(255, 255, 255, .25) 35%); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 5. Subir na tabela */
+
+/* 6. Prémio */
+
+/* Vídeo do "Como funciona" e aviso, por baixo da grelha. */
+.grid ~ * { margin-top: 12px; }
+
+@keyframes rise { to { opacity: 1; transform: none; } }
+@keyframes nudge { 0%, 80%, 100% { transform: none; } 88% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .grid *, .grid *::before { animation: none !important; transition: none !important; }
+  .card { opacity: 1; transform: none; }
+}
