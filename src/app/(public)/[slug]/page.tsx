@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { StreamerLeaderboard } from '@/components/leaderboard/streamer-leaderboard'
 import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard, sandboxPaidMonths, withSandboxLives } from '@/lib/leaderboards/public-data'
-import { PREVIEW_MEMBER_SLUGS, SANDBOX_SLUG } from '@/lib/leaderboards/demo'
+import { PREVIEW_MEMBER_SLUGS, SANDBOX_MANUAL_CLIPS, SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { liveDateFromCaption, type LiveClip } from '@/components/lives/live-clips'
 import { withPerformance } from '@/components/lives/scale'
 import { ALL_TIME, availablePeriods, currentPeriodEnd } from '@/lib/period'
@@ -154,7 +154,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     settingsOpen={isOwner && ownerNotice != null}
     clippers={clippers} totals={totals} rewards={rewards}
     periods={periods} periodKey={periodKey}
-    sandbox={sandbox} sort={ordem === 'media' ? 'media' : 'views'} demo={isDemoLeaderboard(leaderboard.id)} lives={lives} clips={clips} isLive={lives.some(live => live.isLive)}
+    sandbox={sandbox} manualClips={demoPage ? SANDBOX_MANUAL_CLIPS : undefined} sort={ordem === 'media' ? 'media' : 'views'} demo={isDemoLeaderboard(leaderboard.id)} lives={lives} clips={clips} isLive={lives.some(live => live.isLive)}
     platform={lives.find(live => live.isLive)?.platform ?? connectedPlatform ?? lives[0]?.platform} />
     {isOwner && criada === '1' && <PageReady />}
     {isOwner && premios === 'pago' && <PageReady param="premios" title="Prémios pagos" celebration="money"

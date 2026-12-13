@@ -75,6 +75,8 @@ type Props = {
   settingsOpen?: boolean
   /** Página de demonstração aberta a todos: cada visitante é o "streamer", mas as alterações ficam só no ecrã. */
   sandbox?: boolean
+  /** Clips para os exemplos do # no "Como funciona", em vez dos da página (streamer-demo: os clips dela não são reais). */
+  manualClips?: LiveClip[]
   /** Sessão iniciada: só assim aparecem os ícones do cabeçalho e a barra de baixo do telemóvel. */
   signedIn?: boolean
   /** Símbolo de verificado à frente do nome: membros (e a página de demonstração). */
@@ -248,7 +250,7 @@ function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => voi
   </div>
 }
 
-export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, paidContent, earningsContent, withdrawContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false, clipperParticipantId, verified = false }: Props) {
+export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, manualClips, paidContent, earningsContent, withdrawContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false, clipperParticipantId, verified = false }: Props) {
   // ?embed=1 só vem na primeira visita; ao trocar de separador sai do endereço, por isso confirma-se também se está dentro de uma janela (iframe).
   const [embedded, setEmbedded] = useState(embeddedFromUrl)
   useLayoutEffect(() => { if (window.self !== window.top) setEmbedded(true) }, [])
@@ -477,7 +479,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const clipsByViews = clips.filter(clip => clip.thumbnail).sort((a, b) => b.views - a.views)
   const monthClips = /^\d{4}-\d{2}$/.test(currentPeriod) ? clipsByViews.filter(clip => clip.publishedAt.startsWith(currentPeriod)) : []
   // 1.º e 2.º mais vistos do mês (um para cada exemplo); a faltar, completa com os mais vistos de sempre.
-  const exampleClips = [...new Set([...monthClips, ...clipsByViews])].slice(0, 2)
+  const exampleClips = manualClips ?? [...new Set([...monthClips, ...clipsByViews])].slice(0, 2)
   // Cartões de estatísticas e colunas do pódio: usados na página e na pré-visualização do "Como funciona".
   const statItems = [{ label: 'Views da comunidade', shortLabel: 'Views', value: totals.total_views, compact: true, detail: periodLabel(periodKey), icon: TikTokPlay },
             { label: 'Clips publicados', shortLabel: 'Clips', value: totals.total_clips, compact: false, detail: 'Momentos que ficaram', icon: TikTokShare },

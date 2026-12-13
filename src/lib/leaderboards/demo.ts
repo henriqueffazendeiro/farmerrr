@@ -1,6 +1,7 @@
 import type { Creator, Leaderboard, Reward } from '@/lib/db/types'
 import type { ClipperRow, VideoRow } from '@/lib/db/board'
 import { ALL_TIME, currentPeriodKey } from '@/lib/period'
+import type { LiveClip } from '@/components/lives/live-clips'
 
 export const DEMO_SLUG = 'luisferreira'
 export const DEMO_ID = 'demo-luisferreira'
@@ -10,6 +11,21 @@ export const DEMO_ID = 'demo-luisferreira'
  * e pode mexer no nome, na foto, nos prémios e banir clippers, mas só no browser. Ao sair ou atualizar volta tudo ao início.
  */
 export const SANDBOX_SLUG = 'streamer-demo'
+
+/**
+ * Manual ("Como funciona") da streamer-demo: os clips da demo não são reais, por isso os exemplos do # usam clips verdadeiros
+ * do Adin Ross no TikTok (conta @adin_clip). Imagens guardadas em public/demo/manual (os links do TikTok expiram).
+ */
+export const SANDBOX_MANUAL_CLIPS: LiveClip[] = [
+  { providerVideoId: '7293765536423464198', id: 'manual-adin-1', liveDate: '', title: 'Adin Ross meets his discord mod #adinross',
+    thumbnail: '/demo/manual/clip-7293765536423464198.jpg', author: 'adin_clip', authorName: 'adin_clip', avatar: '/demo/manual/avatar-adin_clip.jpg',
+    publishedAt: '2023-10-31', views: 15000000, likes: 1700000, comments: 13100, shares: 70700,
+    url: 'https://www.tiktok.com/@adin_clip/video/7293765536423464198' },
+  { providerVideoId: '7353499559911279877', id: 'manual-adin-2', liveDate: '', title: 'Adin Ross met a girl on stream and fell in love #adinross',
+    thumbnail: '/demo/manual/clip-7353499559911279877.jpg', author: 'adin_clip', authorName: 'adin_clip', avatar: '/demo/manual/avatar-adin_clip.jpg',
+    publishedAt: '2024-04-03', views: 905000, likes: 106000, comments: 632, shares: 2515,
+    url: 'https://www.tiktok.com/@adin_clip/video/7353499559911279877' },
+]
 
 /** Pré-visualizações feitas para mostrar a um streamer (sem dono ainda): aparecem com o símbolo de membro. */
 export const PREVIEW_MEMBER_SLUGS = ['luisferreira']
