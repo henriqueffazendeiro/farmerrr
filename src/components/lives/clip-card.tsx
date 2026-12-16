@@ -7,19 +7,23 @@ import { ClipSocialIcon } from './clip-social-icon'
 import styles from './live-clips.module.css'
 
 /**
- * Cartão vertical de um clip (o do "Absolute Cinema"): miniatura 9:16, views em cima, métricas à direita e o autor em baixo.
+ * Cartão vertical de um clip (o do "Absolute Cinema"): miniatura 9:16, o autor em cima à esquerda (e o #1 à direita), métricas à direita e as views em baixo à esquerda.
+ * Sem `onPlay` é só para ver (a faixa da página inicial).
  * Tem de estar dentro de um elemento com `styles.panel` (de live-clips.module.css).
  */
-export function ClipCard({ clip, top = false, onPlay }: { clip: LiveClip; top?: boolean; onPlay: () => void }) {
+export function ClipCard({ clip, top = false, onPlay }: { clip: LiveClip; top?: boolean; onPlay?: () => void }) {
   return <article className={styles.card} data-clip-id={clip.id} data-views={clip.views}>
     <div className={styles.thumbnail}>
       {clip.thumbnail && <Image src={clip.thumbnail} alt={clip.title} fill unoptimized sizes="(max-width: 520px) 90vw, (max-width: 980px) 45vw, 250px" />}
       <div className={styles.shade} />
       <div className={styles.badges}>
+        <span className={styles.author} title={`@${clip.author}`}>
+          {clip.avatar && <Image src={clip.avatar} alt="" width={24} height={24} unoptimized />}
+          <strong>{clip.authorName}</strong>
+        </span>
         {top && <span className={styles.topBadge}>#1</span>}
-        <span className={styles.views} aria-label={`${formatCount(clip.views)} visualizações`}><TikTokPlay size={14} />{compactNumber(clip.views)}</span>
       </div>
-      <button type="button" className={styles.playOverlay} onClick={onPlay} aria-label={`Assistir: ${clip.title}`} aria-haspopup="dialog" />
+      {onPlay && <button type="button" className={styles.playOverlay} onClick={onPlay} aria-label={`Assistir: ${clip.title}`} aria-haspopup="dialog" />}
       <div className={styles.metrics}>
         {([
           { label: 'gostos', value: clip.likes, icon: 'like' },
@@ -31,12 +35,7 @@ export function ClipCard({ clip, top = false, onPlay }: { clip: LiveClip; top?: 
           <span>{metric.value == null ? '—' : compactNumber(metric.value)}</span>
         </span>)}
       </div>
-      <div className={styles.authorRow}>
-        <span className={styles.author} title={`@${clip.author}`}>
-          {clip.avatar && <Image src={clip.avatar} alt="" width={24} height={24} unoptimized />}
-          <strong>{clip.authorName}</strong>
-        </span>
-      </div>
+      <span className={styles.views} aria-label={`${formatCount(clip.views)} visualizações`}><TikTokPlay size={14} />{compactNumber(clip.views)}</span>
     </div>
   </article>
 }

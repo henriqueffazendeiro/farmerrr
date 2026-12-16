@@ -1,0 +1,97 @@
+/* Três cartões sobre as notas das lives. */
+.tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: clip;
+  padding: 1.5rem 1.25rem;
+  border-radius: var(--radius-ui);
+  background: var(--color-surface-2);
+}
+
+@media (min-width: 40rem) {
+  .tile { padding: 1.75rem; }
+}
+
+/* ─── Telemóvel ──────────────────────────────────────── */
+.device { position: relative; width: 100%; max-width: 20rem; margin-inline: auto; }
+/* O telemóvel sai pelo fundo do cartão. */
+.crop { width: 80%; min-height: 0; margin: 0 auto -1.75rem; aspect-ratio: 450 / 650; clip-path: inset(-48px -48px 0); }
+.crop .phone { width: 100%; }
+
+/* Uma live aberta no telemóvel, em modo claro: vídeo, canal e chat. O fundo tem de ser branco por causa do scan (ver .scan). */
+.phone .screen { background: #fff; color: #0e0e10; }
+.app { position: absolute; inset: 14cqw 0 0; display: flex; flex-direction: column; }
+.video { position: relative; flex-shrink: 0; aspect-ratio: 16 / 9; }
+.video img { width: 100%; height: 100%; object-fit: cover; }
+.onAir { position: absolute; bottom: 4.5cqw; left: 3.5cqw; display: flex; align-items: center; gap: 1.8cqw; color: #fff; font-size: 4.2cqw; font-weight: 600; line-height: 1; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
+.onAir b { padding: 1.2cqw 1.8cqw; border-radius: 1cqw; background: #eb0400; font-weight: 700; text-shadow: none; }
+.progress { position: absolute; inset: auto 0 0; height: 1cqw; background: #eb0400; }
+.channel { display: flex; flex-shrink: 0; align-items: center; gap: 2.6cqw; padding: 3.6cqw; border-bottom: 1px solid rgb(0 0 0 / 0.1); }
+.channel img { width: 12cqw; height: 12cqw; flex-shrink: 0; border-radius: 50%; box-shadow: 0 0 0 0.6cqw #fff, 0 0 0 1.3cqw #9146ff; object-fit: cover; }
+.liveTitle, .liveDate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.liveTitle { font-size: 5cqw; font-weight: 650; line-height: 1.25; letter-spacing: -0.01em; }
+.liveDate { font-size: 3.8cqw; color: #53535f; }
+.follow { flex-shrink: 0; padding: 2cqw 2.8cqw; border-radius: 1.6cqw; background: #9146ff; color: #fff; font-size: 4cqw; font-weight: 650; line-height: 1; }
+.chat { min-height: 0; flex: 1; overflow: hidden; padding-inline: 3.6cqw; mask-image: linear-gradient(to bottom, transparent, #000 10%); }
+.messages { animation: chat 18s linear infinite; }
+.messages li { overflow: hidden; padding-bottom: 2.8cqw; font-size: 4.5cqw; line-height: 1.3; color: #0e0e10; text-overflow: ellipsis; white-space: nowrap; }
+.messages b { font-weight: 700; }
+
+@keyframes chat {
+  to { transform: translateY(-50%); }
+}
+
+/* O mc-scan do slideshow.sh, igual: mesma cor, altura, curva e tempo. Em "screen" a luz não se vê no branco,
+   só pinta de violeta o que é escuro (texto e vídeo) quando passa por cima. */
+.scan {
+  --word: oklab(0.72139 0.0401777 -0.145931);
+  position: absolute;
+  inset: 0 0 auto;
+  height: 34%;
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--word) 38%, transparent) 88%, color-mix(in oklab, var(--word) 90%, #fff) 100%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: scan 3.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes scan {
+  0% { opacity: 0; transform: translateY(-100%); }
+  12%, 70% { opacity: 1; }
+  82%, 100% { opacity: 0; transform: translateY(300%); }
+}
+
+.caption { position: absolute; z-index: 3; inset: auto 0 0; padding: 0.875rem 1rem; border-radius: var(--radius-ui); background: var(--color-surface-3); box-shadow: 0 12px 32px rgb(0 0 0 / 0.5); text-align: center; }
+
+.pill { display: inline-flex; height: 1.625rem; flex-shrink: 0; align-items: center; padding-inline: 0.625rem; border-radius: 999px; background: var(--color-surface-3); color: var(--color-fg); font-size: 0.8125rem; font-weight: 600; line-height: 1; white-space: nowrap; }
+/* As medidas do mc-pill do slideshow.sh. */
+.hashtag { background: color-mix(in oklab, var(--tag) 13%, var(--color-surface-3)); box-shadow: 0 4px 12px rgb(0 0 0 / 0.3); color: color-mix(in oklab, var(--tag) 88%, var(--color-fg)); font-weight: 500; }
+.float { position: absolute; z-index: 2; animation: float 6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -1.7s); }
+
+@keyframes float {
+  50% { transform: translateY(-6px); }
+}
+
+/* ─── Os clips mais vistos, com as views por baixo ── */
+.cover { position: relative; display: block; overflow: hidden; aspect-ratio: 1; border-radius: var(--radius-ui); box-shadow: 0 1px 2px #0006, 0 16px 32px -16px #000000b3; transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.32s ease; }
+/* O mc-liftable do slideshow.sh: ao passar o rato, a capa sobe e a sombra cresce. */
+.cover:hover { box-shadow: 0 2px 6px #0006, 0 28px 56px -20px #000c; transform: translateY(-5px); }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.source { position: absolute; bottom: 8px; left: 8px; width: 18px; height: 18px; color: #fff; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.7)); }
+.views { display: flex; align-items: center; gap: 0.625rem; margin-top: 0.625rem; font-size: 13px; font-weight: 500; line-height: 1.4; }
+.meter { display: block; height: 6px; flex: 1; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 0.1); }
+.meter i { display: block; height: 100%; border-radius: inherit; background: #fff; transform-origin: 0; }
+
+/* ─── Mês ───────────────────────────────────────────────────────── */
+.grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.day, .empty { display: grid; height: 39px; place-items: center; border-radius: var(--radius-ui); font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.day { transition: transform 0.2s var(--ease-out-quint); }
+.day:hover { transform: translateY(-1px); }
+/* O dia escolhido cresce um pouco, em vez de ter contorno. */
+.day[aria-pressed='true'] { transform: scale(1.12); }
+.week { display: grid; place-items: center; color: var(--color-fg-muted); font-size: 13px; font-weight: 500; }
+.empty { background: rgb(255 255 255 / 0.03); color: var(--color-fg-subtle); font-size: 14px; font-weight: 500; }
+
+/* O site tira o contorno de foco a tudo; aqui há botões para percorrer com o teclado. */
+.day:focus-visible { box-shadow: 0 0 0 2px var(--color-surface-2), 0 0 0 4px var(--color-accent); }

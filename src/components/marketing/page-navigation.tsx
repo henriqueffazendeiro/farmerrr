@@ -33,7 +33,8 @@ export function PageNavigation({ children }: { children: ReactNode }) {
     // Registo, login e dashboard são navegação a sério: dentro de um iframe
     // viria o site todo outra vez, barra de navegação incluída.
     // Termos e Privacidade são documentos com URL próprio (a app review do TikTok verifica-os).
-    if (/^\/(registar|entrar|dashboard|legal)(\/|$)/.test(url.pathname)) return
+    // A streamer-demo também abre como página (botão "Ver a página de exemplo").
+    if (/^\/(registar|entrar|dashboard|legal|streamer-demo)(\/|$)/.test(url.pathname)) return
     const sectionId = sections[url.pathname + url.hash] ?? sections[url.pathname] ?? (url.pathname === '/' ? url.hash.slice(1) : undefined)
     const destination = sectionId ? document.getElementById(sectionId) : null
     event.preventDefault()

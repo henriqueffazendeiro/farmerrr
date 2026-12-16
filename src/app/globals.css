@@ -113,8 +113,9 @@ body {
   outline: none !important;
 }
 
-/* Scrollbar discreta */
-* {
+/* A página usa a scrollbar nativa do browser em modo escuro (como o slideshow.sh);
+   só as áreas com scroll dentro da página ficam com a versão discreta. */
+body * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line-strong) transparent;
 }

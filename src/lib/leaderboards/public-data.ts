@@ -5,6 +5,7 @@ import * as board from '@/lib/db/board'
 import * as queries from '@/lib/db/queries'
 import { supabaseConfigured } from '@/lib/config/env'
 import { DEMO_ID, DEMO_SLUG, SANDBOX_SLUG, demoLeaderboard, demoCreator, demoClippers, demoRewards, demoVideos } from './demo'
+import { CLIP_COVERS, LIVE_COVERS } from './demo-covers'
 import { ALL_TIME, currentPeriodKey, periodBounds } from '@/lib/period'
 import type { Leaderboard } from '@/lib/db/types'
 import type { Live } from '@/components/lives/scale'
@@ -22,37 +23,89 @@ function seeded(text: string) {
 
 const dayKey = (time: number, timezone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(time))
 
-/**
- * Demo (streamer-demo): dias com live inventada nos últimos 10 dias (sem hoje, ontem sempre), sempre os mesmos para o mesmo dia.
- * Andam com o calendário, por isso a demo tem sempre lives recentes. Nada vai para a base de dados.
- */
-function sandboxLiveDays(timezone: string, now = Date.now()) {
-  return Array.from({ length: 10 }, (_, i) => dayKey(now - (10 - i) * 86400000, timezone))
-    .filter((day, i) => i === 9 || seeded(`live|${day}`)() < 0.7) // ontem tem sempre live
+/** Notas das lives da demo por dia da semana (domingo a sábado) e semana do mês, como na página inicial. Sem notas = folga. */
+const SANDBOX_SCORES: (number[] | null)[] = [
+  null,
+  [8.4, 8.6, 8.3, 6.8, 8.4],
+  [6.9, 8.8, 8.6, 6.1, 7.8],
+  null,
+  [8.1, 7.9, 8.2, 7.7, 8.4],
+  [7.7, 9, 10, 7.4, 8.2],
+  [8, 10, 8.3, 8, 7.5],
+]
+const weekdayOf = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay()
+
+/** Demo (streamer-demo): os dias com live, de `from` até ontem. Todos menos quartas e domingos. Nada vai para a base de dados. */
+function sandboxLiveDays(from: string, timezone: string, now = Date.now()) {
+  const yesterday = dayKey(now - 86400000, timezone), days: string[] = []
+  for (let time = Date.parse(`${from}T12:00:00Z`); ; time += 86400000) {
+    const day = new Date(time).toISOString().slice(0, 10)
+    if (!(day <= yesterday)) return days
+    if (SANDBOX_SCORES[weekdayOf(day)]) days.push(day)
+  }
 }
+const sandboxStart = (lb: Pick<Leaderboard, 'starts_at' | 'timezone'>) => dayKey(Date.parse(lb.starts_at), lb.timezone || 'Europe/Lisbon')
 
-const sandboxTitles = ['Noite de ranked', 'Reagir aos vossos clips', 'Torneio com a malta', 'Speedrun até às 4 da manhã', 'Q&A sem filtros',
-  'Primeira vez neste jogo', 'Desafios do chat', 'Rage quit histórico', 'Just chatting com convidado', 'Terror às escuras',
-  'Duo com amigos', 'Domingo calmo', 'A live mais caótica do mês', 'Tentar ganhar 10 seguidas']
-
-/** Demo (streamer-demo): junta às lives guardadas as inventadas dos últimos dias (ver sandboxLiveDays), sem repetir dias. */
-export function withSandboxLives(lives: Live[], timezone: string): Live[] {
-  const taken = new Set(lives.map(live => live.date))
-  const invented = sandboxLiveDays(timezone).filter(day => !taken.has(day)).map((date): Live => {
-    const random = seeded(`live-info|${date}`)
-    return { date, title: sandboxTitles[Math.floor(random() * sandboxTitles.length)], platform: 'twitch',
-      thumbnail: `/demo/lives/live-${1 + Math.floor(random() * 19)}.jpg`, vod: null,
+/** Demo (streamer-demo): todas as lives, inventadas, desde o início da competição. Já vêm com a nota feita (não passam por withPerformance). */
+export function sandboxLives(lb: Pick<Leaderboard, 'starts_at' | 'timezone'>): Live[] {
+  const timezone = lb.timezone || 'Europe/Lisbon'
+  return sandboxLiveDays(sandboxStart(lb), timezone).map((date, index): Live => {
+    const [, month, day] = date.split('-').map(Number)
+    // Cada mês começa noutra coluna, para os meses não serem todos iguais.
+    const score = SANDBOX_SCORES[weekdayOf(date)]![(Math.floor((day - 1) / 7) + month + 3) % 5]
+    const cover = LIVE_COVERS[index % LIVE_COVERS.length]
+    return { date, title: cover.title, platform: 'twitch', thumbnail: cover.image, vod: null,
       // Mesmo prazo de votação das lives reais; o voto fica só no browser (não há live na base de dados).
       open: ratingOpen(`${date}T21:00:00Z`, timezone),
-      average: Math.round((6.4 + random() * 3.3) * 10) / 10, count: 40 + Math.floor(random() * 360), clips: [] }
+      // Votos, média do streamer e desempenho iguais à nota, para scoreOf dar exatamente esse valor.
+      average: score, prior: score, performance: (score - 4) / 6,
+      count: 180 + Math.floor(seeded(`live-info|${date}`)() * 1500), clips: [] }
   })
-  return [...lives, ...invented].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** A descrição com o # da live do dia `day` (substitui o que lá estiver). */
+const tagCaption = (caption: string | null, day: string) =>
+  `${(caption ?? 'Clip da live').replace(/\s*#\d{1,2}[/\-._]\d{1,2}(?!\d)/g, '')} #${Number(day.slice(8))}/${Number(day.slice(5, 7))}`
+
+/**
+ * Demo: a capa de exemplo de cada clip (não têm imagem) e, nos clips de sempre, a live a que pertence.
+ * - Capas pela ordem de views (primeiro os do mês): os mais vistos têm capas diferentes e cada clip tem sempre a mesma.
+ * - Lives: das duas semanas antes da publicação, a que tiver menos clips, para nenhuma ficar vazia.
+ */
+const sandboxDressing = cache(async function sandboxDressing() {
+  const covers = new Map<string, string>(), days = new Map<string, string>()
+  const lb = await getLeaderboardBySlug(SANDBOX_SLUG)
+  if (!lb) return { covers, days }
+  const timezone = lb.timezone || 'Europe/Lisbon'
+  const [month, history] = await Promise.all([sandboxMonth(currentPeriodKey(lb)), board.getVideos(lb, { periodKey: ALL_TIME, limit: 1000 })])
+  const current = new Set(month?.videos.map(video => video.id))
+  ;[...new Set([...current, ...history.map(video => video.id)])].forEach((id, index) => covers.set(id, CLIP_COVERS[index % CLIP_COVERS.length]))
+  const liveDays = sandboxLiveDays(sandboxStart(lb), timezone), used = new Map<string, number>()
+  for (const video of history.filter(row => !current.has(row.id)).sort((a, b) => a.published_at.localeCompare(b.published_at))) {
+    const published = Date.parse(video.published_at)
+    const first = dayKey(published - 14 * 86400000, timezone), last = dayKey(published, timezone)
+    const options = liveDays.filter(day => day >= first && day <= last)
+    if (!options.length) continue
+    const day = options.reduce((best, option) => ((used.get(option) ?? 0) < (used.get(best) ?? 0) ? option : best))
+    used.set(day, (used.get(day) ?? 0) + 1)
+    days.set(video.id, day)
+  }
+  return { covers, days }
+})
+
+/** Demo: põe a capa e, nos clips de sempre (`retag`), o # da live; os do mês já trazem o #. */
+async function dressSandbox(videos: board.VideoRow[], retag: boolean) {
+  const { covers, days } = await sandboxDressing()
+  return videos.map(video => {
+    const day = retag ? days.get(video.id) : undefined
+    return { ...video, thumbnail_url: video.thumbnail_url ?? covers.get(video.id) ?? CLIP_COVERS[0], caption: day ? tagCaption(video.caption, day) : video.caption }
+  })
 }
 
 /**
  * Demo (streamer-demo): se o mês atual ainda não tem clips reais, inventa-o só para mostrar.
  * Usa parte dos clips e os clippers reais da demo, com datas espalhadas desde o início do mês até agora e views novas
- * (com dias fortes e fracos e alguns clips virais, para não parecer artificial). Cerca de 2/3 ficam com a hashtag de uma live recente (#DD/MM) e publicados depois dela. Classificação, totais, estatísticas e perfis dos clippers saem todos destes vídeos.
+ * (com dias fortes e fracos e alguns clips virais, para não parecer artificial). Quase todos ficam com a hashtag de uma live do mês (#DD/MM) e publicados depois dela. Classificação, totais, estatísticas e perfis dos clippers saem todos destes vídeos.
  * Nada é guardado na base de dados; assim que houver clips reais no mês, passam a ser esses os mostrados.
  */
 const sandboxMonth = cache(async function sandboxMonth(periodKey: string) {
@@ -61,12 +114,14 @@ const sandboxMonth = cache(async function sandboxMonth(periodKey: string) {
   if ((await board.getVideos(lb, { periodKey, limit: 1 })).length) return null
   const [history, people] = await Promise.all([board.getVideos(lb, { periodKey: ALL_TIME, limit: 1000 }), board.getClippers(lb.id, ALL_TIME)])
   if (!history.length) return null
+  const DAY = 86400000
   const from = periodBounds(lb, periodKey).from.getTime(), now = Date.now()
-  const liveDays = sandboxLiveDays(lb.timezone || 'Europe/Lisbon', now)
+  const timezone = lb.timezone || 'Europe/Lisbon'
+  // As lives do mês; nos primeiros dias, ainda as da semana anterior.
+  const liveDays = sandboxLiveDays(dayKey(Math.min(from, now - 10 * DAY), timezone), timezone, now)
   // Cerca de 1/3 dos clips de sempre, para o mês ter um tamanho parecido com um mês real.
   const picked = history.filter(video => !video.excluded && seeded(`pick|${video.id}|${periodKey}`)() < 0.35)
   // Dias com "peso" diferente (uns fortes, outros quase parados) e alguns clips virais, para as curvas não saírem retas.
-  const DAY = 86400000
   const dayCount = Math.max(1, Math.ceil((now - from) / DAY))
   const weights = Array.from({ length: dayCount }, (_, k) => 0.45 + seeded(`dia|${periodKey}|${k}`)() ** 2 * 2)
   /** Um instante num dia sorteado pelos pesos, depois de `after` e nunca depois de agora. */
@@ -78,9 +133,11 @@ const sandboxMonth = cache(async function sandboxMonth(periodKey: string) {
     const start = Math.max(after, from + k * DAY), end = Math.min(now, from + (k + 1) * DAY)
     return start + random() * Math.max(0, end - start)
   }
-  const videos: board.VideoRow[] = (picked.length ? picked : history.slice(0, 20)).map(video => {
+  const videos: board.VideoRow[] = (picked.length ? picked : history.slice(0, 20)).map((video, index) => {
     const random = seeded(`${video.id}|${periodKey}`)
-    const day = liveDays.length && random() < 0.65 ? liveDays[Math.floor(random() * liveDays.length)] : null
+    // Os primeiros dão três clips a cada live; os outros calham ao acaso.
+    const lucky = random() < 0.65, pick = random()
+    const day = !liveDays.length ? null : index < liveDays.length * 3 ? liveDays[index % liveDays.length] : lucky ? liveDays[Math.floor(pick * liveDays.length)] : null
     const after = day ? Math.max(from, new Date(`${day}T21:00:00Z`).getTime()) : from
     const published = pickTime(random, after)
     // Views: a maioria entre 20% e 120% das reais, de vez em quando um clip que rebenta (até ~6×); dias fortes rendem mais.
@@ -88,8 +145,7 @@ const sandboxMonth = cache(async function sandboxMonth(periodKey: string) {
     const viral = random() < 0.08 ? 2.5 + random() * 3.5 : 0.2 + random()
     const views = Math.max(800, Math.round(video.latest_views * viral * (0.6 + dayWeight / 3)))
     const ratio = views / Math.max(1, video.latest_views)
-    const [, month, date] = day?.split('-').map(Number) ?? []
-    const caption = day ? `${(video.caption ?? 'Clip da live').replace(/\s*#\d{1,2}[/\-._]\d{1,2}(?!\d)/g, '')} #${date}/${month}` : video.caption
+    const caption = day ? tagCaption(video.caption, day) : video.caption
     return { ...video, caption, published_at: new Date(published).toISOString(), latest_views: views,
       latest_likes: Math.round(video.latest_likes * ratio), latest_comments: Math.round(video.latest_comments * ratio),
       latest_shares: Math.round(video.latest_shares * ratio) }
@@ -147,8 +203,12 @@ export async function getLeaderboardTotals(id: string, periodKey: string) {
 export async function getVideos(lb: Parameters<typeof board.getVideos>[0], options: Parameters<typeof board.getVideos>[1]) {
   if (!isDemoLeaderboard(lb.id)) {
     const sandbox = await sandboxData(lb.id, options.periodKey)
-    if (!sandbox) return board.getVideos(lb, options)
-    let videos = sandbox.videos
+    if (!sandbox) {
+      const rows = await board.getVideos(lb, options)
+      const demo = rows.length ? await getLeaderboardBySlug(SANDBOX_SLUG) : null
+      return demo?.id === lb.id ? dressSandbox(rows, true) : rows
+    }
+    let videos = await dressSandbox(sandbox.videos, false)
     if (options.participantId) videos = videos.filter(video => video.participantId === options.participantId)
     if (options.orderBy === 'date') videos = [...videos].sort((a, b) => b.published_at.localeCompare(a.published_at))
     return videos.slice(0, options.limit ?? 24)

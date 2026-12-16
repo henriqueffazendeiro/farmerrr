@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { CircleHelp, MessageCircle, QrCode, UserRound, X } from 'lucide-react'
 import { TikTokHeart, TikTokShare } from './tiktok-stat-icons'
+import { IosStatusIcons } from '@/components/ui/ios-status-icons'
 import { compactNumber } from '@/lib/format'
 import { liveTagFor, type LiveClip } from '@/components/lives/live-clips'
 import styles from './rules-page.module.css'
@@ -143,31 +144,6 @@ function JoinDemo({ slug, renderPreview }: { slug?: string; renderPreview: (stat
   </div>
 }
 
-/* Moldura de iPhone prateado, desenhada nas medidas de um iPhone Pro (1350 x 2760): aro de metal com o brilho
-   em camadas, moldura preta e botões de lado. O ecrã fica por cima, no buraco do meio. */
-const SILVER = ['#d9d9d9', '#a2a2a1', '#747472', '#8b8b89', '#ababab', '#c1c1c0', '#d8d8d7', '#ebebea', '#848482']
-function PhoneFrame() {
-  const body = { x: 25, y: 21, w: 1300, h: 2719, r: 262 }
-  const band = 18 // largura do aro de metal; a moldura preta vem a seguir
-  return <svg className={styles.phoneFrame} viewBox="0 0 1350 2760" preserveAspectRatio="none">
-    <defs>
-      <linearGradient id="phone-button" x1="0" x2="1" y1="0" y2="0">
-        <stop offset="0" stopColor="#8a8a88" /><stop offset=".5" stopColor="#e6e6e5" /><stop offset="1" stopColor="#9c9c9b" />
-      </linearGradient>
-    </defs>
-    {/* Botões: ação e volume à esquerda, ligar à direita. */}
-    {[[580, 125], [797, 203], [1054, 203]].map(([top, height]) => <rect key={top} x="17" y={top} width="12" height={height} rx="5" fill="url(#phone-button)" />)}
-    <rect x="1321" y="867" width="12" height="321" rx="5" fill="url(#phone-button)" />
-    {/* Aro: retângulos cada vez mais pequenos, do tom de fora para o de dentro. */}
-    {SILVER.map((color, index) => {
-      const inset = index * band / SILVER.length
-      return <rect key={color + index} x={body.x + inset} y={body.y + inset} width={body.w - inset * 2} height={body.h - inset * 2} rx={body.r - inset} fill={color} />
-    })}
-    <rect x={body.x + band} y={body.y + band} width={body.w - band * 2} height={body.h - band * 2} rx={body.r - band} fill="#000" />
-    <rect x={body.x + band + 4} y={body.y + band + 4} width={body.w - band * 2 - 8} height={body.h - band * 2 - 8} rx={body.r - band - 4} fill="none" stroke="#2a2a2a" strokeWidth="3" />
-  </svg>
-}
-
 /* 2. Uma conta, um streamer: depois de carregar em "Participar", o telemóvel mostra a página "Entrar no TikTok"
    (sempre aberta); o dedo toca numa opção e aparece o loading do TikTok. Corre em ciclo quando aparece no ecrã. Só ilustração: nada é clicável. */
 const PHONE_TIMELINE = [2800, 300, 2600] // página parada · toque · loading (devagar, para não cansar)
@@ -191,14 +167,9 @@ function OneAccountDemo() {
     return () => clearTimeout(id)
   }, [inView, reduced, step])
   return <div ref={ref} className={styles.phone} aria-hidden="true">
-    <PhoneFrame />
     <div className={styles.phoneScreen}>
-      <span className={styles.phoneIsland} />
       <div className={styles.loginStatus}><span>9:41</span><span className={styles.loginStatusIcons}>
-        {/* Rede, Wi-Fi e bateria, como na barra do iOS. */}
-        <svg viewBox="0 0 18 12" style={{ width: '4.6cqw' }}><rect x="0" y="8" width="3" height="4" rx=".8" /><rect x="5" y="5.5" width="3" height="6.5" rx=".8" /><rect x="10" y="3" width="3" height="9" rx=".8" /><rect x="15" y="0" width="3" height="12" rx=".8" /></svg>
-        <svg viewBox="0 0 16 12" style={{ width: '4.2cqw' }}><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.4 10.4 0 0 0 8 .4C5.2.4 2.6 1.5.8 3.3L2 4.6a8.6 8.6 0 0 1 6-2.4zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.2-1.3A6.6 6.6 0 0 0 8 4c-1.8 0-3.4.7-4.6 1.8l1.2 1.3c.9-.8 2.1-1.3 3.4-1.3zm0 3.5c-.6 0-1.2.2-1.6.6L8 11.6l1.6-1.7c-.4-.4-1-.6-1.6-.6z" /></svg>
-        <svg viewBox="0 0 27 12" style={{ width: '6.8cqw' }}><rect x=".5" y=".5" width="22" height="11" rx="3.2" fill="none" stroke="currentColor" strokeOpacity=".4" /><rect x="2" y="2" width="19" height="8" rx="2" /><path d="M24.2 4v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fillOpacity=".45" /></svg>
+        <IosStatusIcons />
       </span></div>
       <div className={styles.login}>
         <div className={styles.loginTop}><X strokeWidth={2.2} /><CircleHelp strokeWidth={2} /></div>
@@ -214,6 +185,9 @@ function OneAccountDemo() {
         <div className={`${styles.tiktokLoading} ${step === 2 ? styles.tiktokLoadingOn : ''}`}><i /><i /></div>
       </div>
     </div>
+    {/* A mesma moldura da página inicial, por cima do ecrã (a ilha e a câmara fazem parte da imagem). */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src="/devices/iphone-17-pro-silver.webp" alt="" draggable={false} className={styles.phoneFrame} />
   </div>
 }
 

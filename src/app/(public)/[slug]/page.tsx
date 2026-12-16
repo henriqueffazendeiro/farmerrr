@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { StreamerLeaderboard } from '@/components/leaderboard/streamer-leaderboard'
-import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard, sandboxPaidMonths, withSandboxLives } from '@/lib/leaderboards/public-data'
+import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, isDemoLeaderboard, sandboxLives, sandboxPaidMonths } from '@/lib/leaderboards/public-data'
 import { PREVIEW_MEMBER_SLUGS, SANDBOX_MANUAL_CLIPS, SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { liveDateFromCaption, type LiveClip } from '@/components/lives/live-clips'
 import { withPerformance } from '@/components/lives/scale'
@@ -90,12 +90,10 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const memberPromise = demo || sandbox ? Promise.resolve(false) : creatorIsMember(leaderboard.creator_id)
   const [creator, datasets, rewards, storedLives, settingsContent, videos, member, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
     creatorPromise, datasetsPromise, getRewards(leaderboard),
-    demo ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone),
+    demo || demoPage ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone),
     settingsPromise, videosPromise, memberPromise, prizePromise, clipperPromise,
     demo ? Promise.resolve(null) : getCreatorPlatform(leaderboard.creator_id),
   ])
-  // Demo: lives inventadas nos últimos dias, para a página nunca parecer parada.
-  const baseLives = demoPage ? withSandboxLives(storedLives, leaderboard.timezone || 'Europe/Lisbon') : storedLives
   const isOwner = sandbox || settingsContent !== undefined
   const { clippers, totals } = datasets[periodKey]
   const avatars = new Map(Object.values(datasets).flatMap(set => set.clippers).map(row => [row.participantId, row.avatarUrl]))
@@ -117,7 +115,8 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   for (const clip of videos.all.map(toClip)) {
     if (clip.liveDate) byLiveDate.set(clip.liveDate, [...byLiveDate.get(clip.liveDate) ?? [], clip])
   }
-  const lives = withPerformance(baseLives, live => byLiveDate.get(live.date) ?? []).map(live => {
+  // Demo: lives inventadas até ontem, já com a nota feita.
+  const lives = (demoPage ? sandboxLives(leaderboard) : withPerformance(storedLives, live => byLiveDate.get(live.date) ?? [])).map(live => {
     const tagged = byLiveDate.get(live.date) ?? []
     return { ...live, clips: tagged.slice(0, 24), clipCount: tagged.length }
   })

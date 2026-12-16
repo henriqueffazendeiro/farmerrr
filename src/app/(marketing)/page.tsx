@@ -1,7 +1,10 @@
+import { CinemaShowcase } from '@/components/marketing/cinema-showcase'
+import { ClipperShowcase } from '@/components/marketing/clipper-showcase'
 import { EcosystemStrip } from '@/components/marketing/ecosystem-strip'
 import { InteractiveDemo } from '@/components/marketing/interactive-demo'
 import { FaqSection } from '@/components/marketing/faq-section'
 import { CommunityCta } from '@/components/marketing/community-cta'
+import { ValidShowcase } from '@/components/marketing/valid-showcase'
 import type { CSSProperties } from 'react'
 import Link from 'next/link'
 import { PricingCards } from '@/components/marketing/pricing-cards'
@@ -51,6 +54,15 @@ export default function LandingPage() {
       <div className={lines.frame}>
         {/* ─── Ecossistema ───────────────────────────────────────────────── */}
         <EcosystemStrip />
+
+        {/* ─── Exemplo de um clipper ─────────────────────────────────────── */}
+        <ClipperShowcase />
+
+        {/* ─── O que se confirma antes de um clip contar ─────────────────── */}
+        <ValidShowcase />
+
+        {/* ─── Absolute Cinema: as notas das lives ───────────────────────── */}
+        <CinemaShowcase />
 
         {/* ─── Preços ───────────────────────────────────────────────────────── */}
         <section id="precos" className="scroll-mt-20 py-20 sm:py-28">

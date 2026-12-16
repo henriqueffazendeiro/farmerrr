@@ -1,0 +1,100 @@
+/* Telemóvel com a página do streamer (a demo) e, atrás dele, os clips a passar (como a secção de conta do slideshow.sh). */
+.stage {
+  --phone: 180px;
+  --page-scale: 0.4154;
+  --card: 230px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+@media (min-width: 40rem) {
+  .stage {
+    --phone: 250px;
+    --page-scale: 0.5769;
+    --card: 330px;
+  }
+}
+
+@media (min-width: 64rem) {
+  .stage {
+    --phone: 320px;
+    --page-scale: 0.7385;
+    --card: 400px;
+  }
+}
+
+/* ─── Telemóvel ─────────────────────────────────────────────────── */
+/* A moldura é a mesma imagem do slideshow.sh (public/devices), por cima do ecrã. */
+.phone {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: var(--phone);
+  aspect-ratio: 450 / 920;
+  filter: drop-shadow(0 14px 14px rgb(0 0 0 / 0.3));
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Um pouco maior do que a abertura da moldura, para não se ver nenhuma falha na junção. */
+.screen {
+  position: absolute;
+  inset: 2.3% 5%;
+  overflow: hidden;
+  border-radius: 14% / 6.4%;
+  background: var(--color-canvas);
+  color: #fff;
+  container-type: inline-size;
+}
+
+/* Barra do iOS, dos dois lados da ilha. */
+.status { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 14cqw; padding: 1.4cqw 8cqw 0 9cqw; font-size: 4.4cqw; font-weight: 650; }
+.status span { display: flex; align-items: center; gap: 1.4cqw; }
+.status svg { display: block; height: auto; fill: currentColor; }
+
+/* A página é desenhada à largura de um telemóvel (390px) e reduzida até caber no ecrã (90% da largura da moldura). */
+.page {
+  position: absolute;
+  top: 14cqw;
+  left: 0;
+  width: 390px;
+  height: 792px;
+  border: 0;
+  transform: scale(var(--page-scale));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* ─── Faixa de clips ────────────────────────────────────────────── */
+/* Começa a meio do telemóvel e aparece aos poucos à direita dele. */
+.rail {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  left: calc(var(--phone) * 0.5);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent calc(var(--phone) * 0.4), #000 calc(var(--phone) * 0.5 + 100px), #000 84%, transparent);
+}
+
+.track { display: flex; width: max-content; animation: slide 80s linear infinite; }
+.track:hover { animation-play-state: paused; }
+.group { display: flex; gap: 1rem; padding-right: 1rem; }
+
+@keyframes slide {
+  to { transform: translateX(-50%); }
+}
+
+/* Cartões do mural de clips da página do streamer (ClipCard), na proporção em que lá aparecem no computador. */
+.track .slot { flex-shrink: 0; width: calc(var(--card) * 0.766); margin: 0; }
+.track .slot article > div { aspect-ratio: auto; height: var(--card); max-height: none; }
+.placeholder { width: 100%; height: var(--card); border-radius: var(--radius-ui); object-fit: cover; }

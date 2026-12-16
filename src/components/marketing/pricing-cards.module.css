@@ -5,7 +5,7 @@
   overflow: hidden;
   padding: 1.5rem 1.25rem;
   border-radius: var(--radius-ui);
-  background: #191918;
+  background: var(--color-surface-2);
 }
 
 @media (min-width: 40rem) {
