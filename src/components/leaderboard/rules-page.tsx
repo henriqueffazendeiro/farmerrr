@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import { CircleHelp, MessageCircle, QrCode, UserRound, X } from 'lucide-react'
+import { CircleHelp, LockKeyhole, MessageCircle, QrCode, RotateCw, UserRound, X } from 'lucide-react'
 import { TikTokHeart, TikTokShare } from './tiktok-stat-icons'
 import { IosStatusIcons } from '@/components/ui/ios-status-icons'
 import { compactNumber } from '@/lib/format'
@@ -140,6 +140,18 @@ function JoinDemo({ slug, renderPreview }: { slug?: string; renderPreview: (stat
       {cursor && !phone && !reduced && <span className={styles.cursor} style={{ transform: `translate(${cursor.x}px, ${cursor.y}px)` }}>
         <svg width="20" height="20" viewBox="0 0 24 24"><path d="M4 2.5v17.2l4.9-4.6 3 6.9 3.1-1.4-3-6.7h6.7z" fill="#fff" stroke="#000" strokeWidth="1.4" strokeLinejoin="round" /></svg>
       </span>}
+    </div>
+    {/* Telemóvel: o endereço em baixo, como no iPhone (igual ao exemplo da página inicial, em interactive-demo.tsx). */}
+    <div className={styles.winPhoneBar}>
+      <div className="flex h-10 items-center rounded-xl bg-[#303033] px-3 text-[#f5f5f7] shadow-sm">
+        <span className="w-7 text-[15px] tracking-tight">aA</span>
+        <span className="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 text-[12px]">
+          <LockKeyhole size={11} className="shrink-0 text-[#aeaeb2]" />
+          <span className="truncate">farmerrr.pt/{slug ?? 'streamer'}</span>
+        </span>
+        <span className="grid h-10 w-7 shrink-0 place-items-center"><RotateCw size={16} strokeWidth={1.8} /></span>
+      </div>
+      <div className="mx-auto mt-3 h-1 w-24 rounded-full bg-white/70" />
     </div>
   </div>
 }

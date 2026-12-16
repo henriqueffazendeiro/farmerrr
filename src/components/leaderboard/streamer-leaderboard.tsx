@@ -8,6 +8,7 @@ import type { Live } from '@/components/lives/scale'
 import type { LiveClip } from '@/components/lives/live-clips'
 import { BadgeCheck, BookOpen, Clock, House, Gift, Info, LogOut, Settings, UserRound, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { TikTokFollow, TikTokHeart, TikTokPlay, TikTokShare } from './tiktok-stat-icons'
+import { SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import type { DuePrize } from '@/lib/prizes/model'
 import { PrizeDeliveryDrawer, PrizeDueBanner } from '@/components/prizes/prize-due'
 import { PrizeHowItWorks } from '@/components/prizes/prize-how'
@@ -561,6 +562,15 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     </div>
   </div>
 
+  // Um só botão: o Manual (livro) ou, com o Manual aberto, a casa, que volta à página do streamer.
+  const manualButton = (className = '') => {
+    const open = view === 'rules'
+    const label = open ? 'Início' : 'Manual', Icon = open ? House : BookOpen
+    return <button type="button" className={`${styles.manualTab} ${className}`} aria-label={label} title={label} onClick={() => showView(open ? 'home' : 'rules')}><Icon size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+  }
+  // Streamer Demo (e o exemplo da página inicial): no telemóvel, o Manual ocupa o lugar do Sair.
+  const demoPage = sandbox && lb.slug === SANDBOX_SLUG
+
   return <div className={styles.page} data-product-page data-embedded={embedded || !signedIn || undefined}>
     {!demo && <AutoRefresh seconds={60} />}
 
@@ -585,9 +595,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         <div className={styles.headerActions}>
           {/* Sem sessão iniciada (sem os outros ícones): um quadrado à esquerda do Participar, igual aos do cabeçalho.
               Na página do streamer é o Manual (livro); no Manual passa a ser a casa, que volta à página do streamer. */}
-          {!signedIn && (view === 'rules'
-            ? <button type="button" className={styles.manualTab} aria-label="Início" title="Início" onClick={() => showView('home')}><House size={18} strokeWidth={1.5} aria-hidden="true" /></button>
-            : <button type="button" className={styles.manualTab} aria-label="Manual" title="Manual" onClick={() => showView('rules')}><BookOpen size={18} strokeWidth={1.5} aria-hidden="true" /></button>)}
+          {!signedIn && manualButton()}
           {canJoin && <a className={styles.primaryButton} href={joinHref}>Participar</a>}
           {/* Ícones como separadores: Início, Manual, Pagos/Ganhos e Definições/Conta. O selecionado tem um fundo
               que desliza para o ícone do painel aberto; sem painel aberto, fica na casa. */}
@@ -600,8 +608,9 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
             })}
           </nav>}
           {/* Sair: porta vermelha à direita da casa (o dono e os clippers). Na demo só mostra o aviso. */}
+          {demoPage && signedIn && manualButton(styles.phoneManual)}
           {signedIn && (isOwner || isClipper) && (sandbox
-            ? <button type="button" onClick={() => showNotice(DEMO_BLOCKED)} aria-label="Sair" title="Sair" className={styles.signOut}><LogOut size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+            ? <button type="button" onClick={() => showNotice(DEMO_BLOCKED)} aria-label="Sair" title="Sair" className={`${styles.signOut} ${demoPage ? styles.signOutDesktop : ''}`}><LogOut size={18} strokeWidth={1.5} aria-hidden="true" /></button>
             : <form action={isOwner ? streamerSignOutAction : clipperSignOutAction}>
               <input type="hidden" name="slug" value={lb.slug} />
               <button type="submit" aria-label="Sair" title="Sair" className={styles.signOut}><LogOut size={18} strokeWidth={1.5} aria-hidden="true" /></button>

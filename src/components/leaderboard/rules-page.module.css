@@ -49,7 +49,12 @@
 .pressed { transform: scale(.92); }
 .cursor { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; transition: transform 1000ms cubic-bezier(.65, 0, .25, 1); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
 .cursor svg { display: block; }
-@media (max-width: 640px) { .win { min-height: 560px; } }
+.winPhoneBar { display: none; flex: none; padding: 10px 12px 8px; border-top: 1px solid rgba(255, 255, 255, .1); background: #1c1c1e; line-height: 1.5; }
+@media (max-width: 640px) {
+  .win { min-height: 560px; }
+  .winBar { display: none; }
+  .winPhoneBar { display: block; }
+}
 /* O toque no "Participar" (telemóvel): um círculo que aparece e se desfaz. */
 .tap { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 255, 255, .35); opacity: 0; transform: scale(.4); pointer-events: none; }
 .tapOn { animation: joinTap 500ms ease-out; }
