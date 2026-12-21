@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from 'next'
+import { Inter } from 'next/font/google'
 import './globals.css'
 import { SiteAnalytics } from '@/components/site-analytics'
+
+// A marca e o resto do site estão afinados ao Inter: carregá-lo aqui evita
+// depender de o tipo de letra estar instalado na máquina de quem visita.
+const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' })
 
 const SITE_DESCRIPTION = 'Junta os teus clippers numa competição onde cada view conta — e revive tudo num Recap feito para a tua stream.'
 
@@ -36,7 +41,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children, panel }: { children: React.ReactNode; panel: React.ReactNode }) {
   return (
-    <html lang="pt-PT">
+    <html lang="pt-PT" className={inter.variable}>
       <body className="min-h-dvh antialiased">{children}{panel}<SiteAnalytics /></body>
     </html>
   )
