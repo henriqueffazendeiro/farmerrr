@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   },
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'),
   title: {
-    default: 'farmerrr — Repercute. Recebe. Reage.',
+    default: 'farmerrr: Repercute. Recebe. Reage.',
     template: '%s · farmerrr',
   },
   // Descrição única do site: igual em todas as páginas e nas pré-visualizações de links (TikTok, WhatsApp, etc.).
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     type: 'website',
     siteName: 'farmerrr',
     locale: 'pt_PT',
-    images: [{ url: '/og-image.png?v=4', width: 1200, height: 630, alt: 'farmerrr — Repercute. Recebe. Reage.' }],
+    images: [{ url: '/og-image.png?v=4', width: 1200, height: 630, alt: 'farmerrr: Repercute. Recebe. Reage.' }],
   },
   twitter: {
     card: 'summary_large_image',

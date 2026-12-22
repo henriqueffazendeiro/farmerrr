@@ -22,6 +22,8 @@
 
 /* Uma live aberta no telemóvel, em modo claro: vídeo, canal e chat. O fundo tem de ser branco por causa do scan (ver .scan). */
 .phone .screen { background: #fff; color: #0e0e10; }
+/* O overflow com border-radius não corta o scan (animado, em "screen"): sem este recorte, o quadrado dele via-se fora dos cantos. */
+.phone .screen { clip-path: inset(0 round 14% / 6.4%); isolation: isolate; }
 .app { position: absolute; inset: 14cqw 0 0; display: flex; flex-direction: column; }
 .video { position: relative; flex-shrink: 0; aspect-ratio: 16 / 9; }
 .video img { width: 100%; height: 100%; object-fit: cover; }

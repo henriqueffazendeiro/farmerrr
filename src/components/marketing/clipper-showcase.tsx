@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import type { DemoShowcase } from '@/app/api/demo/route'
-import Link from 'next/link'
-import { ArrowUpRight } from 'lucide-react'
 import { ClipCard } from '@/components/lives/clip-card'
 import clipStyles from '@/components/lives/live-clips.module.css'
 import { IosStatusIcons } from '@/components/ui/ios-status-icons'
@@ -58,7 +56,7 @@ export function ClipperShowcase() {
       </dl>
 
       <div className={cn(styles.stage, 'reveal mt-16 sm:mt-24')}>
-        {/* A página verdadeira, só para ver: a demo com que se pode mexer está mais acima e no botão. */}
+        {/* A página verdadeira, só para ver: a demo com que se pode mexer está mais acima. */}
         <div className={styles.phone} aria-hidden="true">
           <div className={styles.screen}>
             <div className={styles.status}><span>9:41</span><span><IosStatusIcons /></span></div>
@@ -90,13 +88,6 @@ export function ClipperShowcase() {
             ))}
           </div>
         </div>
-      </div>
-
-      <div className="mt-10 flex justify-center">
-        <Link href="/streamer-demo" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line-strong px-3.5 text-sm font-medium text-fg transition-colors hover:bg-surface-2">
-          Ver a página de exemplo
-          <ArrowUpRight aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
-        </Link>
       </div>
     </section>
   )

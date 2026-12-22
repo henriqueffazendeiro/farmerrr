@@ -35,7 +35,7 @@ export function ValidShowcase() {
       </h2>
 
       <div className="reveal mt-16 grid gap-4 sm:mt-24 lg:grid-cols-3">
-        <Tile title="É mesmo um clip do streamer?" text="Confirmamos antes de somar views. Arrasta para comparar →" className="lg:col-span-2">
+        <Tile title="É mesmo um clip do streamer?" text="Confirmamos antes de somar views. Arrasta para comparar." className="lg:col-span-2">
           <Compare />
         </Tile>
 
@@ -93,12 +93,12 @@ function Compare() {
         onKeyDown={onKeyDown}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/demo/valid/clip.webp" alt="" loading="lazy" draggable={false} />
+        <img src="/demo/cinema/live-1.webp" alt="" loading="lazy" draggable={false} />
         <span className={styles.check}><Check strokeWidth={2.5} aria-hidden="true" />#streamer-demo</span>
         <span className={cn(styles.tag, 'right-3')}><i className={styles.brand} />Verificado</span>
         <div className={styles.before} style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/demo/valid/clip.webp" alt="" loading="lazy" draggable={false} />
+          <img src="/demo/cinema/live-1.webp" alt="" loading="lazy" draggable={false} />
           <span className={cn(styles.tag, 'left-3')}><TikTokIcon className="size-3.5" />Publicado</span>
         </div>
         <span className={styles.line} style={{ left: `${position}%` }}><span className={styles.handle}><i /><i /></span></span>
