@@ -6,7 +6,7 @@ import * as queries from '@/lib/db/queries'
 import { supabaseConfigured } from '@/lib/config/env'
 import { DEMO_ID, DEMO_SLUG, SANDBOX_SLUG, demoLeaderboard, demoCreator, demoClippers, demoRewards, demoVideos } from './demo'
 import { CLIP_COVERS, LIVE_COVERS } from './demo-covers'
-import { ALL_TIME, currentPeriodKey, periodBounds } from '@/lib/period'
+import { ALL_TIME, availablePeriods, currentPeriodKey, periodBounds, weekStart } from '@/lib/period'
 import type { Leaderboard } from '@/lib/db/types'
 import type { Live } from '@/components/lives/scale'
 import { ratingOpen } from '@/lib/lives/ratings'
@@ -54,7 +54,7 @@ export function sandboxLives(lb: Pick<Leaderboard, 'starts_at' | 'timezone'>): L
     // Cada mês começa noutra coluna, para os meses não serem todos iguais.
     const score = SANDBOX_SCORES[weekdayOf(date)]![(Math.floor((day - 1) / 7) + month + 3) % 5]
     const cover = LIVE_COVERS[index % LIVE_COVERS.length]
-    return { date, title: cover.title, platform: 'twitch', thumbnail: cover.image, vod: null,
+    return { date, startedAt: `${date}T21:00:00Z`, title: cover.title, platform: 'twitch', thumbnail: cover.image, vod: null,
       // Mesmo prazo de votação das lives reais; o voto fica só no browser (não há live na base de dados).
       open: ratingOpen(`${date}T21:00:00Z`, timezone),
       // Votos, média do streamer e desempenho iguais à nota, para scoreOf dar exatamente esse valor.
@@ -218,6 +218,36 @@ export async function getVideos(lb: Parameters<typeof board.getVideos>[0], optio
   if (options.orderBy === 'date') videos.sort((a, b) => b.published_at.localeCompare(a.published_at))
   return videos.slice(0, options.limit ?? 24)
 }
+
+/**
+ * Semana atual: as mesmas regras do mês (contam os clips publicados na semana, dentro das datas da competição),
+ * mas somadas aqui a partir dos vídeos, porque a base de dados só guarda o mês e o "de sempre".
+ */
+export const getWeek = cache(async function getWeek(lb: Leaderboard) {
+  const periods = availablePeriods(lb)
+  const from = Math.max(weekStart(lb.timezone).getTime(), Date.parse(lb.starts_at))
+  const to = lb.ends_at ? Math.min(Date.parse(lb.ends_at), Date.now()) : Date.now()
+  // O mês chega, exceto quando a semana começou no mês anterior.
+  const sources = periods[0] !== ALL_TIME && from < periodBounds(lb, periods[0]).from.getTime() ? periods : periods.slice(0, 1)
+  const [people, ...lists] = await Promise.all([getClippers(lb.id, periods[0]),
+    ...sources.map(periodKey => getVideos(lb, { periodKey, limit: 950, orderBy: 'date' }))])
+  const unique = new Map<string, board.VideoRow>()
+  for (const video of lists.flat()) {
+    const published = Date.parse(video.published_at)
+    if (!video.excluded && published >= from && published < to && !unique.has(video.id)) unique.set(video.id, video)
+  }
+  const videos = [...unique.values()].sort((a, b) => b.latest_views - a.latest_views)
+  const clippers: board.ClipperRow[] = people.filter(person => person.status === 'active').map(person => {
+    const own = videos.filter(video => video.participantId === person.participantId)
+    const totalViews = own.reduce((sum, video) => sum + video.latest_views, 0)
+    return { ...person, totalViews, totalLikes: own.reduce((sum, video) => sum + video.latest_likes, 0), videoCount: own.length,
+      avgViews: own.length ? Math.round(totalViews / own.length) : 0, bestVideoId: own[0]?.id ?? null, rank: null, previousRank: null }
+  })
+  const total_views = clippers.reduce((sum, row) => sum + row.totalViews, 0)
+  const total_clips = clippers.reduce((sum, row) => sum + row.videoCount, 0)
+  return { videos, clippers, totals: { total_views, total_clips, active_clippers: clippers.filter(row => row.videoCount > 0).length,
+    total_likes: clippers.reduce((sum, row) => sum + row.totalLikes, 0), avg_views: total_clips ? Math.round(total_views / total_clips) : 0 } }
+})
 
 /**
  * Demo: histórico de prémios inventado (os três meses anteriores), para a página Prémios não aparecer vazia.

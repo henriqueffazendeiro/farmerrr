@@ -16,7 +16,7 @@ import hero from '@/components/marketing/hero.module.css'
 import { automaticAllowed, feePercent, placeShare } from '@/lib/prizes/fees'
 import type { Creator, Leaderboard, Reward } from '@/lib/db/types'
 import type { ClipperRow } from '@/lib/db/board'
-import { ALL_TIME, periodLabel } from '@/lib/period'
+import { ALL_TIME, periodLabel, WEEK_PERIOD } from '@/lib/period'
 import { compactNumber, fullNumber, money } from '@/lib/format'
 import { AutoRefresh } from './auto-refresh'
 import { AnimatedNumber } from './animated-number'
@@ -52,7 +52,6 @@ type Props = {
   rewards: Reward[]
   periods: string[]
   periodKey: string
-  sort: 'views' | 'media'
   demo: boolean
   isLive?: boolean
   /** Plataforma onde o streamer faz lives (ícone ao lado do estado). */
@@ -304,7 +303,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const name = lb.name
   const liveStatus = isLive ?? (demo ? false : undefined)
   const currentPeriod = periods[0]
-  // Ordenação e período são lidos do URL no cliente. Como todos os períodos vêm
+  // O período é lido do URL no cliente. Como todos os períodos vêm
   // carregados do servidor, trocar de separador é instantâneo (sem pedidos à rede).
   const searchParams = useSearchParams()
   // Manual e Prémios são páginas (o corpo muda, o cabeçalho fica): ?pagina=manual|premios (o antigo ?pagina=regras também abre o Manual),
@@ -342,25 +341,25 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   // Só ao entrar na página.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const sort: 'views' | 'media' = searchParams.get('ordem') === 'media' ? 'media' : 'views'
   const urlPeriod = searchParams.get('periodo')
-  const wantedPeriod = sort === 'media' ? currentPeriod : urlPeriod && periods.includes(urlPeriod) ? urlPeriod : currentPeriod
+  const wantedPeriod = urlPeriod && (urlPeriod === WEEK_PERIOD || periods.includes(urlPeriod)) ? urlPeriod : currentPeriod
   const dataset = datasets?.[wantedPeriod]
   const periodKey = dataset ? wantedPeriod : serverPeriodKey
   const clippers = (dataset?.clippers ?? serverClippers).filter(row => !demoBanned.has(row.participantId))
   const totals = dataset?.totals ?? serverTotals
   const isHistory = periodKey === ALL_TIME && periods.length > 1
-  // As estatísticas são só por mês: no separador "De sempre" abrem no mês atual.
-  const insightsPeriod = periodKey === ALL_TIME ? currentPeriod : periodKey
-  const activeTab = sort === 'media' ? 'media' : isHistory ? 'history' : 'views'
+  const isWeek = periodKey === WEEK_PERIOD
+  // Os prémios são do mês (ou da competição, se não for mensal): em "Esta semana" e "De sempre" não aparecem.
+  const prizePeriod = !isWeek && !isHistory
+  // As estatísticas são só por mês: nos separadores "Esta semana" e "De sempre" abrem no mês atual.
+  const insightsPeriod = isWeek || periodKey === ALL_TIME ? currentPeriod : periodKey
+  const activeTab = isWeek ? 'week' : isHistory ? 'history' : 'views'
   const [isPending, startTransition] = useTransition()
   const [shownTab, setShownTab] = useOptimistic(activeTab)
   // Desempate fixo (nome, depois id): com views iguais a ordem nunca muda sozinha entre atualizações.
   const tieBreak = (a: ClipperRow, b: ClipperRow) => a.displayName.localeCompare(b.displayName, 'pt') || a.participantId.localeCompare(b.participantId)
-  const byViews = [...clippers].sort((a, b) => b.totalViews - a.totalViews || tieBreak(a, b))
-  const officialPositions = new Map(byViews.map((row, i) => [row.participantId, i + 1]))
-  const rows = sort === 'media' ? [...clippers].sort((a, b) => b.avgViews - a.avgViews || b.totalViews - a.totalViews || tieBreak(a, b)) : byViews
-  const podium = byViews.slice(0, 3)
+  const rows = [...clippers].sort((a, b) => b.totalViews - a.totalViews || tieBreak(a, b))
+  const podium = rows.slice(0, 3)
   const tableBody = useRankingFlip(`${periodKey}|${rows.map(row => row.participantId).join(',')}`)
   const rewardPool = rewards.filter(r => r.amount_cents != null).reduce((sum, r) => sum + (r.amount_cents ?? 0), 0)
   // Quantias ocultas chegam sem valor (amount_hidden): o total também fica por revelar.
@@ -375,25 +374,23 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
     if (!automaticAllowed(rewardPool, cashPrizes)) return prize
     return `${prize} · Recebes pelo menos ${money(placeShare(reward.amount_cents, netPercent).netCents, reward.currency ?? 'EUR')}`
   }
-  const podiumHeadline = rewardPool > 0 || hiddenPool
+  // Fora do período dos prémios, o pódio mostra as views.
+  const podiumHeadline = prizePeriod && (rewardPool > 0 || hiddenPool)
     ? <><PrizeAmount blur={lb.blur_rewards || hiddenPool}>{money(rewardPool, rewards.find(r => r.amount_cents != null)?.currency ?? 'EUR')}</PrizeAmount> em prémios</>
-    : `${compactNumber(podium.reduce((sum, row) => sum + row.totalViews, 0))} views no pódio`
+    : `${compactNumber(podium.reduce((sum, row) => sum + row.totalViews, 0))} no pódio`
 
-  const href = (period: string, order: string) => {
+  const href = (period: string) => {
     const params = new URLSearchParams()
     if (period !== currentPeriod) params.set('periodo', period)
-    if (order !== 'views') params.set('ordem', order)
     return `/${lb.slug}${params.size ? `?${params}` : ''}`
   }
 
   /** Troca de separador com resposta imediata: só vai ao servidor se o período mudar. */
-  const go = (period: string, order: 'views' | 'media', tab: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+  const go = (period: string, tab: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    const target = href(period, order)
-    // "Maior média" é sempre calculada sobre o período atual (igual ao servidor).
-    const targetPeriod = order === 'media' ? currentPeriod : period
-    if (targetPeriod === periodKey || datasets?.[targetPeriod]) {
+    const target = href(period)
+    if (period === periodKey || datasets?.[period]) {
       window.history.pushState(null, '', target)
       return
     }
@@ -489,7 +486,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
             { label: 'Likes nos clips', shortLabel: 'Likes', value: totals.total_likes, compact: true, detail: 'O apoio da comunidade', icon: TikTokHeart }]
   const podiumColumns = (interactive: boolean) => [podium[1], podium[0], podium[2]].filter(Boolean).map(row => {
                 const index = podium.indexOf(row)
-                const reward = rewards.find(r => r.position === index + 1)
+                const reward = !prizePeriod ? undefined : rewards.find(r => r.position === index + 1)
                 const prizeText = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label ?? null
                 return <button type="button" onClick={interactive ? () => setSelectedClipper(row) : undefined} onPointerEnter={interactive ? prefetchClipper(row) : undefined} onFocus={interactive ? prefetchClipper(row) : undefined} tabIndex={interactive ? undefined : -1} aria-label={`Ver perfil de ${row.displayName}`} aria-haspopup="dialog" key={row.participantId} className={`${ranking.podiumColumn} ${ranking[`podiumPlace${index + 1}`]}`}>
                   <span className={ranking.podiumRing}>
@@ -497,7 +494,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
                     <Portrait src={row.avatarUrl} name={row.displayName} className={ranking.podiumPortrait} />
                   </span>
                   <strong>{row.displayName}</strong>
-                  <span className={ranking.podiumPill} title={prizeHint(reward)}><Gift size={10} /><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prizeText ?? compactNumber(row.totalViews)}</PrizeAmount></span>
+                  <span className={ranking.podiumPill} title={prizeHint(reward)}>{prizePeriod ? <Gift size={10} /> : <TikTokPlay size={10} />}<PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prizeText ?? compactNumber(row.totalViews)}</PrizeAmount></span>
                   <span className={ranking.podiumBlock}>
                     <PodiumSurface place={index + 1} />
                     <Laurel className={ranking.podiumWreath} />
@@ -544,7 +541,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
             <div className={ranking.tableToolbar}>
               <nav className={ranking.tabs}>
                 <a aria-current="page">{periods.length > 1 ? 'Este mês' : 'Mais views'}</a>
-                <a>Maior média</a>
+                <a>Esta semana</a>
                 {periods.length > 1 && <a>De sempre</a>}
               </nav>
             </div>
@@ -638,7 +635,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
 
     <main className={styles.main}>
       <h1 className={styles.srOnly}>{lb.name} · {name}</h1>
-      {view === 'rules' ? <RulesPage slug={lb.slug} prizeBox={prizeBoxPreview} clips={exampleClips} renderPreview={renderJoinPreview} renderClimb={step => <ClimbTable top={byViews.slice(0, 5)} step={step} />} className={styles.rulesPage} title={<h2 id="rules-title" className={styles.rulesTitle}>Como funciona</h2>} /> : view === 'settings' ? <section className={`${styles.rulesPage} ${styles.settingsPage} ${styles.pageEnter}`} aria-labelledby="settings-title">
+      {view === 'rules' ? <RulesPage slug={lb.slug} prizeBox={prizeBoxPreview} clips={exampleClips} renderPreview={renderJoinPreview} renderClimb={step => <ClimbTable top={monthRows.slice(0, 5)} step={step} />} className={styles.rulesPage} title={<h2 id="rules-title" className={styles.rulesTitle}>Como funciona</h2>} /> : view === 'settings' ? <section className={`${styles.rulesPage} ${styles.settingsPage} ${styles.pageEnter}`} aria-labelledby="settings-title">
         <h2 id="settings-title" className={styles.rulesTitle}>{isOwner ? 'Definições' : 'Conta'}</h2>
         {/* Depois de "Terminar sessão" já não há definições: a página volta ao início sozinha. */}
         {isOwner ? sandbox ? <DemoSandbox leaderboard={lb} rewards={rewards} avatar={avatar} onSave={edits => setDemoEdits(current => ({ ...current, ...edits }))}>{settingsContent}</DemoSandbox> : settingsContent : clipperSettings}
@@ -722,14 +719,14 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           <h2 id="ranking-title" className={styles.srOnly}>Classificação dos Clippers</h2>
           <div className={ranking.tableToolbar}>
             <nav className={ranking.tabs} aria-label="Ordenação da competição">
-              <Link href={href(currentPeriod, 'views')} onClick={go(currentPeriod, 'views', 'views')} scroll={false} aria-current={shownTab === 'views' ? 'page' : undefined}>{periods.length > 1 ? 'Este mês' : 'Mais views'}</Link>
-              <Link href={href(currentPeriod, 'media')} onClick={go(currentPeriod, 'media', 'media')} scroll={false} aria-current={shownTab === 'media' ? 'page' : undefined}>Maior média</Link>
-              {periods.length > 1 && <Link href={href(ALL_TIME, 'views')} onClick={go(ALL_TIME, 'views', 'history')} scroll={false} aria-current={shownTab === 'history' ? 'page' : undefined}>De sempre</Link>}
+              <Link href={href(currentPeriod)} onClick={go(currentPeriod, 'views')} scroll={false} aria-current={shownTab === 'views' ? 'page' : undefined}>{periods.length > 1 ? 'Este mês' : 'Mais views'}</Link>
+              <Link href={href(WEEK_PERIOD)} onClick={go(WEEK_PERIOD, 'week')} scroll={false} aria-current={shownTab === 'week' ? 'page' : undefined}>Esta semana</Link>
+              {periods.length > 1 && <Link href={href(ALL_TIME)} onClick={go(ALL_TIME, 'history')} scroll={false} aria-current={shownTab === 'history' ? 'page' : undefined}>De sempre</Link>}
             </nav>
           </div>
           </div>
 
-          {podium.length > 0 && <div key={`podium-${periodKey}`} className={ranking.podiumRow} style={isPending ? { opacity: .55, transition: 'opacity 150ms' } : undefined} aria-label={isHistory ? 'Pódio de sempre' : 'Pódio do mês'}>
+          {podium.length > 0 && <div key={`podium-${periodKey}`} className={ranking.podiumRow} style={isPending ? { opacity: .55, transition: 'opacity 150ms' } : undefined} aria-label={isWeek ? 'Pódio da semana' : isHistory ? 'Pódio de sempre' : 'Pódio do mês'}>
             <div className={ranking.podiumStage}>
               {podiumColumns(true)}
             </div>
@@ -741,17 +738,16 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           </div>}
 
           <div className={ranking.tableScroll} style={isPending ? { opacity: .55, transition: 'opacity 150ms' } : undefined} aria-busy={isPending} tabIndex={0} role="region" aria-label="Estatísticas dos clippers">
-            <table className={ranking.table} data-sort={sort}>
+            <table className={ranking.table}>
               <thead><tr>
                 <th scope="col">Rank</th><th scope="col">Clipper</th>
-                <th scope="col" aria-sort={sort === 'views' ? 'descending' : 'none'}><Link href={href(periodKey, 'views')} onClick={go(periodKey, 'views', isHistory ? 'history' : 'views')} scroll={false}>{periodKey === ALL_TIME ? 'Views totais' : 'Views no mês'}</Link></th>
-                <th scope="col" aria-sort={sort === 'media' ? 'descending' : 'none'}><Link href={href(currentPeriod, 'media')} onClick={go(currentPeriod, 'media', 'media')} scroll={false}>Média / TikTok</Link></th>
+                <th scope="col" aria-sort="descending">{periodKey === ALL_TIME ? 'Views totais' : isWeek ? 'Views na semana' : 'Views no mês'}</th>
+                <th scope="col">Média / TikTok</th>
                 <th scope="col">Likes</th><th scope="col">Seguidores</th><th scope="col">Clips</th><th scope="col">Prémios</th>
               </tr></thead>
               <tbody ref={tableBody}>{rows.map((row, i) => {
                 const position = i + 1
-                const officialPosition = officialPositions.get(row.participantId) ?? 0
-                const reward = !isHistory ? rewards.find(r => r.position === officialPosition) : undefined
+                const reward = prizePeriod ? rewards.find(r => r.position === position) : undefined
                 const prize = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label
                 return <tr key={row.participantId} data-id={row.participantId} className={ranking.clipperRow} onClick={() => setSelectedClipper(row)} onPointerEnter={prefetchClipper(row)} onFocus={prefetchClipper(row)}>
                   <td><span className={`${ranking.position} ${position <= 3 ? ranking[`rank${position}`] : ''}`}>{position <= 3 && <Laurel className={ranking.positionWreath} />}<span className={ranking.positionNumber}>{position}</span></span></td>

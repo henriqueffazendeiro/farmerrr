@@ -33,6 +33,22 @@ export function liveDateFromCaption(caption: string | null | undefined, publishe
   return iso(year)
 }
 
+/**
+ * Dia da live a que o clip pertence (uma só live por clip), ou '' se ainda não tinha havido nenhuma quando saiu.
+ * - Com #dia na descrição: a live desse dia, se já tinha começado quando o clip foi publicado.
+ * - Sem #, ou com um # que não serve: a última live que já tinha começado. Um clip publicado antes da live de hoje
+ *   (ou num dia de folga) fica na live anterior.
+ * `publishedAt` é o instante da publicação e `publishedOn` a data local (AAAA-MM-DD).
+ */
+export function liveDateFor(clip: { caption: string | null | undefined; publishedAt: string; publishedOn: string },
+  lives: { date: string; startedAt?: string }[]): string {
+  const published = Date.parse(clip.publishedAt)
+  const started = lives.filter(live => live.startedAt && Date.parse(live.startedAt) <= published)
+  const tagged = liveDateFromCaption(clip.caption, clip.publishedOn)
+  if (tagged && started.some(live => live.date === tagged)) return tagged
+  return started.reduce((last, live) => live.date > last ? live.date : last, '')
+}
+
 /** Hashtag que um clipper põe na descrição para ligar o clip à live do dia `date` (AAAA-MM-DD): `#20/11`. */
 export function liveTagFor(date: string): string {
   return `#${Number(date.slice(8, 10))}/${Number(date.slice(5, 7))}`

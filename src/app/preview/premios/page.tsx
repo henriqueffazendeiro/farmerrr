@@ -58,7 +58,7 @@ export default async function PrizeDuePreviewPage({ searchParams }: { searchPara
     earningsContent={como === 'clipper' ? <ClipperPrizesView preview withdraw={false} prizes={clipperPrizes} account={payoutAccount} slug={leaderboard.slug} /> : undefined}
     withdrawContent={como === 'clipper' ? <ClipperWithdrawButton preview prizes={clipperPrizes} account={payoutAccount} slug={leaderboard.slug} /> : undefined}
     signedIn={como === 'clipper' || asOwner} clipperParticipantId={como === 'clipper' ? clippers[0]?.participantId : undefined}
-    periods={periods} periodKey={periods[0]} sort="views" demo isOwner={asOwner} clockTarget={asOwner ? undefined : new Date(Date.now() + 9 * 86400000 + 5 * 3600000).toISOString()}
+    periods={periods} periodKey={periods[0]} demo isOwner={asOwner} clockTarget={asOwner ? undefined : new Date(Date.now() + 9 * 86400000 + 5 * 3600000).toISOString()}
     prizeDue={{ periodKey: '2026-10', periodName: 'Outubro', amountCents: winners.reduce((sum, w) => sum + w.amountCents, 0), winners, processing: processando === '1' }} />
     {popup === 'premio' && <PageReady param={[]} title="Prémio disponível" celebration="money"
       image="https://cdn.7tv.app/emote/01JV0DYKQZ8F4FJ7GPMM8RJP35/4x.gif"

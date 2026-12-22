@@ -5,7 +5,7 @@ import { Gift } from 'lucide-react'
 import { TikTokFollow, TikTokHeart, TikTokPlay, TikTokShare } from './tiktok-stat-icons'
 import type { ClipperRow, VideoRow } from '@/lib/db/board'
 import { compactNumber, money } from '@/lib/format'
-import { ALL_TIME } from '@/lib/period'
+import { ALL_TIME, WEEK_PERIOD } from '@/lib/period'
 import { SettingsDrawer } from '@/components/dashboard/settings-drawer'
 import { cachedClipperDetails, loadClipperDetails, type ClipperDetails } from './clipper-details-cache'
 import styles from './clipper-dialog.module.css'
@@ -52,7 +52,7 @@ export function ClipperDialog({ clipper, slug, periodKey, onClose, onBan }: { cl
     </section>
     {onBan && <Button type="button" variant="danger" className="mb-6 w-full border-0 bg-danger/10 hover:bg-danger/20" onClick={onBan}>Banir</Button>}
     <div className={styles.drawerStats}>
-      {[{ label: periodKey === ALL_TIME ? 'Views Totais' : 'Views no Mês', value: compactNumber(row.totalViews), icon: TikTokPlay },
+      {[{ label: periodKey === ALL_TIME ? 'Views Totais' : periodKey === WEEK_PERIOD ? 'Views na Semana' : 'Views no Mês', value: compactNumber(row.totalViews), icon: TikTokPlay },
         { label: 'Vídeos', value: row.videoCount, icon: TikTokShare },
         { label: 'Seguidores', value: row.followerCount == null ? '—' : compactNumber(row.followerCount), icon: TikTokFollow },
         { label: 'Likes', value: compactNumber(row.totalLikes), icon: TikTokHeart },

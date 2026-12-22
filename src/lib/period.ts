@@ -4,6 +4,9 @@ export const ALL_TIME = 'all'
 // Separate from SQL's legacy 'all', which represents competition dates.
 export const HISTORY_PERIOD = 'history'
 
+/** Semana atual (segunda a domingo). Só na página pública: não existe em leaderboard_entries, calcula-se dos vídeos. */
+export const WEEK_PERIOD = 'semana'
+
 type PeriodSource = { period_mode: PeriodMode; timezone: string }
 
 /**
@@ -33,6 +36,7 @@ const MONTHS = [
 /** '2026-09' → 'Setembro' · 'all' → 'Histórico geral' */
 export function periodLabel(key: string): string {
   if (key === ALL_TIME) return 'Histórico geral'
+  if (key === WEEK_PERIOD) return 'Esta semana'
   const [, month] = key.split('-')
   const name = MONTHS[Number(month) - 1]
   if (!name) return key
@@ -80,6 +84,14 @@ function monthStart(key: string, timeZone: string): Date {
   const guess = Date.UTC(year, month - 1, 1, 0, 0, 0)
   const offset = timezoneOffsetMs(new Date(guess), timeZone)
   return new Date(guess - offset)
+}
+
+/** Instante UTC da meia-noite local da segunda-feira desta semana. */
+export function weekStart(timeZone: string, now = new Date()): Date {
+  const tz = timeZone || 'Europe/Lisbon'
+  const day = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now)}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7))
+  return new Date(day.getTime() - timezoneOffsetMs(day, tz))
 }
 
 function addMonth(key: string): string {

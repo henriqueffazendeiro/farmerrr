@@ -19,7 +19,7 @@ const QUESTIONS = [
   },
   {
     question: 'Como funcionam os ratings?',
-    answer: 'Cada live tem uma nota de 1 a 10: 65% vem dos votos da comunidade e 35% do desempenho dos clips face às tuas outras lives. Para um clip contar, basta pôr o dia da live na descrição, por exemplo #20/11.',
+    answer: 'Cada live tem uma nota de 1 a 10: 65% vem dos votos da comunidade e 35% do desempenho dos clips face às tuas outras lives. Cada clip conta para a última live que já tinha acontecido quando foi publicado. Para o associar a outra, basta pôr o dia dela na descrição, por exemplo #20/11.',
   },
   {
     question: 'Como são entregues os prémios?',

@@ -21,6 +21,8 @@ export type Live = {
   isLive?: boolean
   platform?: 'twitch' | 'youtube' | 'kick'
   date: string
+  /** Início da primeira transmissão do dia (ISO): os clips publicados a partir daqui já podem ser desta live. */
+  startedAt?: string
   title: string
   average: number
   count: number
@@ -30,7 +32,7 @@ export type Live = {
   thumbnail: string | null
   vod: string | null
   clips?: LiveClip[]
-  /** Clips com a data desta live na descrição (ex.: #20/11). */
+  /** Clips desta live: os que têm o #dia dela e os publicados até à live seguinte (ver liveDateFor). */
   clipCount?: number
   /** Desempenho dos clips desta live comparado com as outras lives do streamer (0 = pior, 1 = melhor). Ver withPerformance. */
   performance?: number

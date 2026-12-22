@@ -1,7 +1,7 @@
 import 'server-only'
-import { getClippers, getLeaderboardBySlug, getVideos, isDemoLeaderboard } from '@/lib/leaderboards/public-data'
+import { getClippers, getLeaderboardBySlug, getVideos, getWeek, isDemoLeaderboard } from '@/lib/leaderboards/public-data'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { availablePeriods } from '@/lib/period'
+import { availablePeriods, WEEK_PERIOD } from '@/lib/period'
 
 /**
  * Ganhos do clipper nesta competição: prémios já pagos pelo streamer (pelo site ou à mão), pelo valor do prémio.
@@ -22,12 +22,14 @@ async function discordOf(clipperProfileId: string) {
 
 export async function loadClipperDetails(slug: string, participantId: string, periodKey: string) {
   const leaderboard = await getLeaderboardBySlug(slug)
-  if (!leaderboard || !availablePeriods(leaderboard).includes(periodKey)) return null
+  const week = periodKey === WEEK_PERIOD
+  if (!leaderboard || (!week && !availablePeriods(leaderboard).includes(periodKey))) return null
   const demo = isDemoLeaderboard(leaderboard.id)
   // Em paralelo: os vídeos e os ganhos não dependem da validação do clipper.
   const [rows, videos, earnings] = await Promise.all([
-    getClippers(leaderboard.id, periodKey),
-    getVideos(leaderboard, { periodKey, participantId, limit: 60, orderBy: 'views' }),
+    week ? getWeek(leaderboard).then(data => data.clippers) : getClippers(leaderboard.id, periodKey),
+    week ? getWeek(leaderboard).then(data => data.videos.filter(video => video.participantId === participantId).slice(0, 60))
+      : getVideos(leaderboard, { periodKey, participantId, limit: 60, orderBy: 'views' }),
     demo ? Promise.resolve(0) : earningsOf(participantId),
   ])
   const clipper = rows.find(row => row.participantId === participantId && row.status === 'active')

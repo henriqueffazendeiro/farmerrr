@@ -14,7 +14,7 @@ export default function ReadyPreviewPage() {
   return <>
     <StreamerLeaderboard leaderboard={leaderboard} creator={demoCreator()} clippers={[]} rewards={[]}
       totals={{ total_views: 0, total_clips: 0, active_clippers: 0, total_likes: 0, avg_views: 0 }}
-      periods={periods} periodKey={periods[0]} sort="views" demo />
+      periods={periods} periodKey={periods[0]} demo />
     <PageReady />
   </>
 }

@@ -39,8 +39,9 @@ export async function getCreatorLives(creatorId: string, timezone: string): Prom
   const statsById = new Map((stats.data || []).map(row => [row.live_id, row]))
   const mineById = new Map((mine.data || []).map(row => [row.live_id, row.score]))
 
+  const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: timezone })
   const lives = rows.reverse().map(row => ({
-    id: row.id, date: new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(row.started_at)),
+    id: row.id, date: localDate.format(new Date(row.started_at)), startedAt: row.started_at,
     title: row.title, thumbnail: row.thumbnail_url,
     average: statsById.get(row.id)?.average ?? 0, count: statsById.get(row.id)?.count ?? 0,
     open: ratingsReady && ratingOpen(row.started_at, timezone), myVote: mineById.get(row.id),
@@ -51,5 +52,8 @@ export async function getCreatorLives(creatorId: string, timezone: string): Prom
     isLive: row.is_live, platform: row.platform, clips: [],
   }))
   // Uma live por dia: se houve várias transmissões no mesmo dia, fica só a última (as linhas vêm por ordem de início).
-  return [...new Map(lives.map(live => [live.date, live])).values()]
+  // O início é o da primeira, para os clips publicados entre as duas contarem já para esse dia.
+  const byDate = new Map<string, typeof lives[number]>()
+  for (const live of lives) byDate.set(live.date, { ...live, startedAt: byDate.get(live.date)?.startedAt ?? live.startedAt })
+  return [...byDate.values()]
 }

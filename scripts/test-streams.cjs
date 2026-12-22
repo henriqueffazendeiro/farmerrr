@@ -333,3 +333,17 @@ test('Webhook signatures: Twitch HMAC and YouTube WebSub are verified, tampering
   assert.equal(webhooks.webhooksAvailable(), true);
 });
 
+
+test('Clips go to the tagged live, or to the last live already started when they were published', () => {
+  const { liveDateFor } = load('src/components/lives/live-clips.ts');
+  const lives = [{ date: '2026-12-18', startedAt: '2026-12-18T21:00:00Z' }, { date: '2026-12-20', startedAt: '2026-12-20T23:00:00Z' }, { date: '2026-12-22', startedAt: '2026-12-22T21:00:00Z' }];
+  const day = (publishedAt, caption = 'Clip') => liveDateFor({ caption, publishedAt, publishedOn: publishedAt.slice(0, 10) }, lives);
+  assert.equal(day('2026-12-22T22:00:00Z'), '2026-12-22'); // depois de a live começar
+  assert.equal(day('2026-12-22T15:00:00Z'), '2026-12-20'); // no dia, mas antes da live
+  assert.equal(day('2026-12-19T12:00:00Z'), '2026-12-18'); // dia de folga
+  assert.equal(day('2026-12-22T22:00:00Z', 'Clip #18/12'), '2026-12-18'); // o # manda
+  assert.equal(day('2026-12-22T15:00:00Z', 'Clip #22/12'), '2026-12-20'); // # de uma live que ainda não aconteceu
+  assert.equal(day('2026-12-21T01:00:00Z', 'Clip #21/12'), '2026-12-20'); // # de um dia sem live (passou da meia-noite)
+  assert.equal(day('2026-12-17T12:00:00Z'), ''); // antes da primeira live
+  assert.equal(liveDateFor({ caption: 'Clip #22/12', publishedAt: '2026-12-22T22:00:00Z', publishedOn: '2026-12-22' }, []), '');
+});
