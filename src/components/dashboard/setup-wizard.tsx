@@ -130,9 +130,9 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
         </motion.div>
         </div>
         <div className={styles.footer}>
-          {index > 0 ? <button type="button" className={styles.back} disabled={pending} onClick={() => go(steps[index - 1])}>Voltar</button> : <span />}
+          {index > 0 ? <button type="button" className={`${styles.back} press`} disabled={pending} onClick={() => go(steps[index - 1])}>Voltar</button> : <span />}
           <div className={styles.actions}>
-          {step === 'rewards' && <button type="button" className={styles.back} onClick={() => { setSkipRewards(true); go('platform') }}>Saltar</button>}
+          {step === 'rewards' && <button type="button" className={`${styles.back} press`} onClick={() => { setSkipRewards(true); go('platform') }}>Saltar</button>}
           <Button type="submit" disabled={pending || (step === 'platform' && !platform) || (step === 'account' && !account.trim())}>
             {pending ? 'A preparar…' : step === 'account' ? 'Concluir' : 'Continuar'}
           </Button>

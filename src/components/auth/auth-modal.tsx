@@ -41,7 +41,7 @@ export function AuthModal({ children, closeHref }: { children: ReactNode; closeH
       onCancel={(event) => { event.preventDefault(); close() }}
       onClick={(event) => { if (event.target === event.currentTarget) close() }}>
       <div className={styles.content}>
-        <button type="button" onClick={close} aria-label="Fechar" className={`${styles.close} grid h-9 w-9 place-items-center rounded-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg`}>
+        <button type="button" onClick={close} aria-label="Fechar" className={`press ${styles.close} grid h-9 w-9 place-items-center rounded-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg`}>
           <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
         </button>
         {children}

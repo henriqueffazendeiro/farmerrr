@@ -44,7 +44,6 @@
 .section .rate button.highlight { color: #F5C518; }
 .section .rate button.highlight path { fill: #F5C518; }
 .section .rate button:hover { transform: scale(1.12); }
-.section .rate button:active { transform: scale(.92); }
 .section .closed { font-size: 13px; color: var(--muted); background: var(--surface-2); border-radius: var(--radius-ui); padding: 10px 12px; }
 .section .emptyText { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; text-align: center; font-size: 14px; line-height: 1.4; color: var(--muted); }
 .section .bone, .section .boneTag { display: inline-block; vertical-align: middle; border-radius: var(--radius-ui); background: var(--surface-2); animation: lives-bone 1.6s ease-in-out infinite; }

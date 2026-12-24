@@ -41,7 +41,7 @@ export function BanClipperDialog({ leaderboardId, participantId, name, onClose, 
 
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby="ban-title" onCancel={event => { event.preventDefault(); close() }}>
     <form className={`${styles.content} ${ban.form}`} onSubmit={submit}>
-      <button type="button" className={styles.close} aria-label="Fechar" onClick={close}><X size={18} /></button>
+      <button type="button" className={`${styles.close} press`} aria-label="Fechar" onClick={close}><X size={18} /></button>
       <h1 id="ban-title" className={ban.title}>Banir {name}</h1>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={ban.gif} src={BAN_GIF} alt="" width={96} height={96} />
@@ -51,7 +51,7 @@ export function BanClipperDialog({ leaderboardId, participantId, name, onClose, 
         rows={3} maxLength={500} required disabled={pending} placeholder="Ex.: clips roubados de outros clippers" autoFocus />
 
       {error && <p role="alert" className={ban.error}>{error}</p>}
-      <button type="submit" className={`${styles.enter} ${ban.submit}`} disabled={pending}>{pending ? 'A banir…' : 'Banir'}</button>
+      <button type="submit" className={`press ${styles.enter} ${ban.submit}`} disabled={pending}>{pending ? 'A banir…' : 'Banir'}</button>
     </form>
   </dialog>
 }

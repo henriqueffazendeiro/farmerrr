@@ -23,7 +23,7 @@ export type JoinFormProps = {
 /** Formulário de participação. Corre no cliente para poder abrir instantaneamente na página do ranking. */
 export function JoinForm({ slug, configured, available, status, erro, panel = false }: JoinFormProps) {
   const leaderboard = { status }
-  const buttonClass = 'flex h-12 w-full items-center justify-center gap-3 rounded-sm bg-fg text-sm font-medium text-canvas transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg disabled:cursor-not-allowed disabled:opacity-40'
+  const buttonClass = 'press flex h-12 w-full items-center justify-center gap-3 rounded-sm bg-fg text-sm font-medium text-canvas transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg disabled:cursor-not-allowed disabled:opacity-40'
 
   return (
     <section className={panel ? '' : 'grid min-h-dvh place-items-center px-6 py-12'}>

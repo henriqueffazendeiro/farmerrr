@@ -86,9 +86,9 @@ export function InsightsDrawer({ slug, periodKey, onClose }: { slug: string; per
     {/* Igual ao seletor de mês do "Absolute Cinema": setas e o mês por extenso. */}
     <div className={styles.periodRow}>
       <div className={styles.month}>
-        <button type="button" className={styles.iconButton} aria-label="Mês anterior" disabled={!older} onClick={() => older && choose(older)}><ChevronLeft size={16} aria-hidden="true" /></button>
+        <button type="button" className={`${styles.iconButton} press`} aria-label="Mês anterior" disabled={!older} onClick={() => older && choose(older)}><ChevronLeft size={16} aria-hidden="true" /></button>
         <h2 aria-live="polite">{period === ALL_TIME ? 'De sempre' : new Date(`${period}-15T12:00:00Z`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2>
-        <button type="button" className={styles.iconButton} aria-label="Mês seguinte" disabled={!newer} onClick={() => newer && choose(newer)}><ChevronRight size={16} aria-hidden="true" /></button>
+        <button type="button" className={`${styles.iconButton} press`} aria-label="Mês seguinte" disabled={!newer} onClick={() => newer && choose(newer)}><ChevronRight size={16} aria-hidden="true" /></button>
       </div>
       <span>{period === ALL_TIME ? 'desde o primeiro clip' : !periods.length ? '' : isCurrent ? 'até hoje' : 'mês completo'}</span>
     </div>

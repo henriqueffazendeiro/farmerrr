@@ -39,7 +39,7 @@ export function SettingsDrawer({ children, onClose, title = 'Definições', clos
       <div className={fill ? `${styles.content} ${styles.contentFill}` : styles.content}>
         <header className="mb-10 flex items-center justify-between gap-6">
           <h1 id={titleId} className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-          {dismissible && <button type="button" onClick={close} aria-label={closeLabel} className="grid h-9 w-9 shrink-0 place-items-center rounded-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg">
+          {dismissible && <button type="button" onClick={close} aria-label={closeLabel} className="press grid h-9 w-9 shrink-0 place-items-center rounded-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg">
             <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
           </button>}
         </header>

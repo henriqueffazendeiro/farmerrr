@@ -139,11 +139,11 @@ body * {
   font-feature-settings: 'tnum';
 }
 
-/* Todos os botões do site (pop-ups, login, dashboard…) encolhem ligeiramente ao carregar.
-   Usa a propriedade "scale" (e não "transform") para não estragar botões que já têm transform. */
+/* Animação de carregar: só para o que tem aspeto de botão (fundo, contorno ou ícone quadrado).
+   É opcional de propósito: FAQ, linhas, cartões, separadores e afins são <button>, mas não a levam.
+   O <Button> e o ".btn" do hero já trazem a sua. Usa a propriedade "scale" (e não "transform") para não estragar botões que já têm transform. */
 @media (prefers-reduced-motion: no-preference) {
-  button:not(:disabled):active,
-  [role='button']:not([aria-disabled='true']):active {
+  .press:not(:disabled):active {
     scale: 0.97;
   }
 }

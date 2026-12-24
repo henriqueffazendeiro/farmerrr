@@ -53,12 +53,12 @@ export function TikTokPlayer({ video, onClose, onPrevious, onNext, docked: dock 
       : <p className={styles.unavailable}>Não foi possível carregar este vídeo.</p>}
     </div>
     <div className={styles.controls}>
-      <button type="button" className={styles.control} onClick={onClose} aria-label="Fechar vídeo" title="Fechar vídeo" autoFocus={!docked}><X size={20} /></button>
+      <button type="button" className={`${styles.control} press`} onClick={onClose} aria-label="Fechar vídeo" title="Fechar vídeo" autoFocus={!docked}><X size={20} /></button>
       <div className={styles.navigation}>
-        <button type="button" className={styles.control} onClick={onPrevious} disabled={!onPrevious} aria-label="Vídeo anterior" title="Vídeo anterior"><ChevronUp size={24} /></button>
-        <button type="button" className={styles.control} onClick={onNext} disabled={!onNext} aria-label="Vídeo seguinte" title="Vídeo seguinte"><ChevronDown size={24} /></button>
+        <button type="button" className={`${styles.control} press`} onClick={onPrevious} disabled={!onPrevious} aria-label="Vídeo anterior" title="Vídeo anterior"><ChevronUp size={24} /></button>
+        <button type="button" className={`${styles.control} press`} onClick={onNext} disabled={!onNext} aria-label="Vídeo seguinte" title="Vídeo seguinte"><ChevronDown size={24} /></button>
       </div>
-      {externalUrl ? <a className={styles.control} href={externalUrl} target="_blank" rel="noopener noreferrer" aria-label="Abrir no TikTok" title="Abrir no TikTok">
+      {externalUrl ? <a className={`${styles.control} press`} href={externalUrl} target="_blank" rel="noopener noreferrer" aria-label="Abrir no TikTok" title="Abrir no TikTok">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16.7 1h-3.5v14.8a3.1 3.1 0 1 1-2.7-3.1V9.1a6.7 6.7 0 1 0 6.2 6.7V8.3a9.1 9.1 0 0 0 5.3 1.7V6.5A5.5 5.5 0 0 1 16.7 1Z" /></svg>
       </a> : <span />}
     </div>

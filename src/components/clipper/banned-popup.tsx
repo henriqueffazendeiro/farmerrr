@@ -9,7 +9,7 @@ export const BAN_GIF = 'https://cdn.7tv.app/emote/01GNDAV6R8000ASVTS4W77SX5G/4x.
 
 function SignOut() {
   const { pending } = useFormStatus()
-  return <button type="submit" className={styles.enter} style={{ background: 'var(--color-danger)', color: '#fff' }} disabled={pending} autoFocus>
+  return <button type="submit" className={`${styles.enter} press`} style={{ background: 'var(--color-danger)', color: '#fff' }} disabled={pending} autoFocus>
     {pending ? 'A terminar sessão…' : 'Terminar sessão'}
   </button>
 }

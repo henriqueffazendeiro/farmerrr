@@ -32,7 +32,7 @@ export function FilmPlayer({ data, slug, demo }: { data: FilmData; slug: string;
       </button>}
     </div>
     <nav aria-label="Capítulos do filme" style={{ display: 'flex', justifyContent: 'center', gap: 7, padding: '10px 12px', flexWrap: 'wrap' }}>
-      {['O instante', 'Quem guardou', 'O alcance', 'O momento', 'A comunidade', 'O topo', 'O que fica'].map((name, i) => <button key={name} onClick={() => { setStarted(true); player.current?.seekTo(chapters[i] * 30); player.current?.play() }} style={{ border: '1px solid #ffffff25', padding: '5px 10px', borderRadius: 30, fontSize: 11, cursor: 'pointer' }}>{name}</button>)}
+      {['O instante', 'Quem guardou', 'O alcance', 'O momento', 'A comunidade', 'O topo', 'O que fica'].map((name, i) => <button className="press" key={name} onClick={() => { setStarted(true); player.current?.seekTo(chapters[i] * 30); player.current?.play() }} style={{ border: '1px solid #ffffff25', padding: '5px 10px', borderRadius: 30, fontSize: 11, cursor: 'pointer' }}>{name}</button>)}
     </nav>
   </main>
 }

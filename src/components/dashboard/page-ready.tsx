@@ -26,7 +26,7 @@ type Props = {
 
 function SubmitAction({ label, pendingLabel }: { label: string; pendingLabel?: string }) {
   const { pending } = useFormStatus()
-  return <button type="submit" className={styles.enter} disabled={pending} autoFocus>{pending ? pendingLabel ?? label : label}</button>
+  return <button type="submit" className={`${styles.enter} press`} disabled={pending} autoFocus>{pending ? pendingLabel ?? label : label}</button>
 }
 
 /** Pop-up de celebração: "Página pronta" para o streamer; também usado quando um clipper entra na competição. */
@@ -70,7 +70,7 @@ export function PageReady({ title = 'Página pronta', description = 'Está tudo 
     onCancel={event => { event.preventDefault(); if (!waiting) close() }}>
     {celebration !== 'none' && <CelebrationConfetti variant={celebration} />}
     <div className={styles.content}>
-      <button type="button" className={styles.close} aria-label="Fechar" onClick={close}><X size={18} /></button>
+      <button type="button" className={`${styles.close} press`} aria-label="Fechar" onClick={close}><X size={18} /></button>
       <img className={styles.check} src={image} alt="" width={128} height={128} />
       <h1 id="page-ready-title">{title}</h1>
       <p id="page-ready-description">{description}</p>
@@ -78,7 +78,7 @@ export function PageReady({ title = 'Página pronta', description = 'Está tudo 
       {waiting ? <p role="status" className={styles.waiting}><LoaderCircle size={16} aria-hidden="true" />{waiting}</p> : submit ? <form action={submit.action} onSubmit={() => { if (dismissKey) try { localStorage.setItem(dismissKey, '1') } catch { /* Storage may be disabled. */ } }}>
         {Object.entries(submit.fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
         <SubmitAction label={action} pendingLabel={submit.pendingLabel} />
-      </form> : <button type="button" className={styles.enter} onClick={close} autoFocus>{action}</button>}
+      </form> : <button type="button" className={`${styles.enter} press`} onClick={close} autoFocus>{action}</button>}
     </div>
   </dialog>
 }

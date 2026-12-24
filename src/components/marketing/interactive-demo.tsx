@@ -120,7 +120,7 @@ export function InteractiveDemo() {
               onClick={toggleFullscreen}
               aria-label={expanded ? 'Sair do ecrã inteiro' : 'Ampliar demo'}
               title={expanded ? 'Sair do ecrã inteiro' : 'Ampliar demo'}
-              className="grid h-7 w-7 shrink-0 place-items-center justify-self-end rounded-xs text-fg-muted hover:bg-surface-3 hover:text-fg"
+              className="press grid h-7 w-7 shrink-0 place-items-center justify-self-end rounded-xs text-fg-muted hover:bg-surface-3 hover:text-fg"
             >
               {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             </button>
@@ -142,7 +142,7 @@ export function InteractiveDemo() {
             aria-label={showRecap ? 'Voltar à competição' : 'Ver o recap'}
             title={showRecap ? 'Voltar à competição' : 'Ver o recap'}
             aria-pressed={showRecap}
-            className={`absolute z-10 grid h-10 w-10 cursor-pointer place-items-center rounded-lg border border-white/10 bg-[#292929] text-white shadow-lg transition-colors hover:bg-[#3a3a3a] ${showRecap ? 'top-3 left-3' : 'bottom-4 right-4'}`}
+            className={`press absolute z-10 grid h-10 w-10 cursor-pointer place-items-center rounded-lg border border-white/10 bg-[#292929] text-white shadow-lg transition-colors hover:bg-[#3a3a3a] ${showRecap ? 'top-3 left-3' : 'bottom-4 right-4'}`}
           >
             {showRecap ? <X size={19} aria-hidden="true" /> : <Play size={18} strokeWidth={1.6} aria-hidden="true" />}
           </button>

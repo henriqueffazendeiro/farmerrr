@@ -54,7 +54,7 @@ export function PageNavigation({ children }: { children: ReactNode }) {
       {popup && <div className="flex h-full flex-col">
         <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3">
           <span className="text-sm font-medium">{popup.title}</span>
-          <button type="button" autoFocus onClick={() => dialog.current?.close()} aria-label="Fechar" className="cursor-pointer rounded-md p-2 text-fg-muted hover:bg-surface hover:text-fg"><X size={18} /></button>
+          <button type="button" autoFocus onClick={() => dialog.current?.close()} aria-label="Fechar" className="press cursor-pointer rounded-md p-2 text-fg-muted hover:bg-surface hover:text-fg"><X size={18} /></button>
         </div>
         <iframe src={popup.href} title={popup.title} className="min-h-0 w-full flex-1 border-0" />
       </div>}

@@ -19,7 +19,7 @@ function ClipPreview({ clip, onClose }: { clip: LiveClip; onClose: () => void })
   return <dialog ref={dialog} className={styles.preview} aria-labelledby={titleId} onClose={onClose} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
     <div className={styles.previewHeader}>
       <h2 id={titleId}>{clip.authorName}</h2>
-      <button type="button" autoFocus onClick={() => dialog.current?.close()} aria-label="Fechar clip"><X size={20} /></button>
+      <button className="press" type="button" autoFocus onClick={() => dialog.current?.close()} aria-label="Fechar clip"><X size={20} /></button>
     </div>
     {clip.thumbnail && <div className={styles.previewImage}><Image src={clip.thumbnail} alt={clip.title} fill sizes="(max-width: 480px) 90vw, 400px" /></div>}
     <p>Clip de demonstração. Não tem vídeo associado.</p>

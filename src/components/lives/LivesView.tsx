@@ -24,7 +24,7 @@ function LiveTag({ date }: { date: string }) {
     try { await navigator.clipboard.writeText(tag); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch { /* sem permissão: o texto continua visível */ }
   }
   return <div className={styles.tag}>
-    <button type="button" onClick={copy} title="Copiar hashtag" aria-label={`Copiar ${tag}`}>
+    <button className="press" type="button" onClick={copy} title="Copiar hashtag" aria-label={`Copiar ${tag}`}>
       <span>{tag}</span>{copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
     </button>
     <p>{copied ? 'Copiado! ' : ''}Põe na descrição do clip para o associar a esta live.</p>
@@ -187,9 +187,9 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
     <div className={styles.sectionHeader}>
       <h2 id="lives-title" className={styles.sectionTitle}><Film size={22} aria-hidden="true" />Absolute Cinema?</h2>
       <div className={styles.month}>
-          <button type="button" className={styles.iconButton} aria-label="Mês anterior" disabled={!previous} onClick={() => goMonth(previous)}><ChevronLeft size={16} aria-hidden="true" /></button>
+          <button type="button" className={`${styles.iconButton} press`} aria-label="Mês anterior" disabled={!previous} onClick={() => goMonth(previous)}><ChevronLeft size={16} aria-hidden="true" /></button>
           <h2>{dateOf(`${month}-01`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' })}</h2>
-          <button type="button" className={styles.iconButton} aria-label="Mês seguinte" disabled={!next} onClick={() => goMonth(next)}><ChevronRight size={16} aria-hidden="true" /></button>
+          <button type="button" className={`${styles.iconButton} press`} aria-label="Mês seguinte" disabled={!next} onClick={() => goMonth(next)}><ChevronRight size={16} aria-hidden="true" /></button>
       </div>
     </div>
     <div className={styles.layout}>
@@ -207,7 +207,7 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
           <LiveTag date={live.date} />
           {!live.open && !demo && !live.count && live.isLive && <p className={styles.closed}>Esta transmissão está em direto.</p>}
           {live.vod
-            ? <a className={styles.vod} href={live.vod} target="_blank" rel="noopener noreferrer">{vodLabel(live)}</a>
+            ? <a className={`${styles.vod} press`} href={live.vod} target="_blank" rel="noopener noreferrer">{vodLabel(live)}</a>
             : <span className={`${styles.vod} ${styles.vodOff}`} aria-disabled="true">VOD indisponível</span>}
         </div> : <div className={`${styles.detail} ${styles.emptyDetail}`}>
           {/* Mesmo layout de uma live, vazio (como se estivesse a carregar), para a secção não mudar de altura. */}
