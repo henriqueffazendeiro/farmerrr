@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Gift } from 'lucide-react'
 import { TikTokFollow, TikTokHeart, TikTokPlay, TikTokShare } from './tiktok-stat-icons'
 import type { ClipperRow, VideoRow } from '@/lib/db/board'
@@ -23,6 +23,7 @@ export function ClipperDialog({ clipper, slug, periodKey, onClose, onBan }: { cl
   const [attempt, setAttempt] = useState(0)
   const [avatarFailed, setAvatarFailed] = useState(false)
   const [selectedVideo, setSelectedVideo] = useState<VideoRow | null>(null)
+  const [order, setOrder] = useState<'views' | 'recent'>('views')
 
   useEffect(() => {
     let active = true
@@ -33,7 +34,12 @@ export function ClipperDialog({ clipper, slug, periodKey, onClose, onBan }: { cl
   }, [slug, clipper.participantId, periodKey, attempt])
 
   const row = details?.clipper ?? clipper
-  const videos = details?.videos ?? []
+  const loaded = details?.videos
+  // O #1 é sempre o clip com mais views, seja qual for a ordem escolhida.
+  const topId = useMemo(() => (loaded ?? []).reduce<VideoRow | null>((best, video) => !best || video.latest_views > best.latest_views ? video : best, null)?.id, [loaded])
+  const videos = useMemo(() => [...(loaded ?? [])].sort(order === 'recent'
+    ? (a, b) => b.published_at.localeCompare(a.published_at)
+    : (a, b) => b.latest_views - a.latest_views), [loaded, order])
   const selectedIndex = selectedVideo ? videos.findIndex(video => video.id === selectedVideo.id) : -1
   return <SettingsDrawer title={row.displayName} closeLabel="Fechar perfil" onClose={onClose}>
     {/* Igual ao topo da "Conta" do clipper: foto, TikTok e, por baixo, o Discord (sem o email, que é privado). */}
@@ -59,10 +65,15 @@ export function ClipperDialog({ clipper, slug, periodKey, onClose, onBan }: { cl
         { label: 'Ganhos', value: !details ? '…' : details.earningsCents == null ? '—' : money(details.earningsCents), icon: Gift, featured: true }].map(stat => <div key={stat.label} className={`${styles.stat} ${stat.featured ? styles.featured : ''}`}><span><stat.icon size={14} />{stat.label}</span><strong>{stat.value}</strong></div>)}
     </div>
     <div aria-busy={!details && !error}>
-      <div className={styles.listHeader}><h3>Clipes Rastreados{details ? ` (${videos.length})` : ''}</h3><span>Ordenados por visualizações</span></div>
+      <div className={styles.listHeader}><h3>Clips{details ? ` (${videos.length})` : ''}</h3>
+        <div className={styles.sort} role="group" aria-label="Ordenar clips">
+          {([{ value: 'views', label: 'Visualizações' }, { value: 'recent', label: 'Recentes' }] as const).map(item =>
+            <button type="button" key={item.value} aria-pressed={order === item.value} onClick={() => setOrder(item.value)}>{item.label}</button>)}
+        </div>
+      </div>
       {error ? <div className={styles.empty} role="alert">Não foi possível carregar os clips.<button onClick={() => { setError(false); setAttempt(value => value + 1) }}>Tentar novamente</button></div> : !details ? <p className={styles.empty} role="status">A carregar clips...</p> : videos.length === 0 ? <p className={styles.empty}>Nenhum vídeo rastreado para esta conta neste período.</p> :
         // Os mesmos cartões verticais do "Absolute Cinema".
-        <div className={`${liveStyles.panel} ${styles.clipsPanel}`}><div className={liveStyles.grid}>{videos.map((video, index) => <ClipCard key={video.id} top={index === 0}
+        <div className={`${liveStyles.panel} ${styles.clipsPanel}`}><div className={liveStyles.grid}>{videos.map(video => <ClipCard key={video.id} top={video.id === topId}
           onPlay={() => setSelectedVideo(video)}
           clip={{ id: video.id, providerVideoId: video.provider_video_id, liveDate: '', title: video.caption ?? 'Clip sem título', thumbnail: video.thumbnail_url,
             author: row.username ?? '', authorName: row.displayName, avatar: avatarFailed ? null : row.avatarUrl, publishedAt: video.published_at,

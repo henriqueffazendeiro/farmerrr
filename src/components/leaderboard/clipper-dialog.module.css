@@ -37,6 +37,12 @@
 .listHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .listHeader h3 { color: #a1a1aa; font-size: 12px; font-weight: 700; text-transform: uppercase; }
 .listHeader > span { font-size: 12px; color: #71717a; }
+/* Ordenar os clips: o mesmo seletor deslizante dos filtros do "Absolute Cinema", em pequeno. */
+.sort { --active-tab: 0; position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; background: #18181b; border-radius: var(--radius-ui); }
+.sort:has(button:nth-child(2)[aria-pressed="true"]) { --active-tab: 1; }
+.sort::before { content: ''; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 2); border-radius: var(--radius-ui); background: #27272a; box-shadow: 0 1px 5px #0003; transform: translateX(calc(var(--active-tab) * 100%)); transition: transform 440ms cubic-bezier(.4, 0, .2, 1); pointer-events: none; }
+.sort button { padding: 5px 10px; border: 0; border-radius: var(--radius-ui); background: transparent; color: #919198; font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap; transition: color 220ms ease; }
+.sort button:hover, .sort button[aria-pressed="true"] { color: #fff; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .video { display: flex; width: 100%; gap: 12px; padding: 12px; border: 0; border-radius: var(--radius-ui); background: var(--color-surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms; }
 .video:hover { background: var(--color-surface-3); }
