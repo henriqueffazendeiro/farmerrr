@@ -192,6 +192,9 @@ export async function getVideos(
   )
   if (usable.length === 0) return []
 
+  const { data: exclusions } = await exclusionsPromise
+  const excludedIds = new Set((exclusions ?? []).map((x) => x.video_id))
+
   const { data: videos } = await supabase
     .from('videos')
     .select('*')
@@ -203,13 +206,9 @@ export async function getVideos(
     .gte('published_at', from.toISOString())
     .lt('published_at', to.toISOString())
     .order(orderBy === 'views' ? 'latest_views' : 'published_at', { ascending: false })
-    .limit(limit + 50) // margem para os excluídos que vamos filtrar
+    .limit(limit + (includeExcluded ? 0 : Math.min(excludedIds.size, 1000))) // margem para os excluídos que vamos filtrar
 
   if (!videos || videos.length === 0) return []
-
-  const { data: exclusions } = await exclusionsPromise
-
-  const excludedIds = new Set((exclusions ?? []).map((x) => x.video_id))
 
   const participantByProfile = new Map(participants.map((p) => [p.clipper_profile_id, p.id]))
   const profileNameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name]))

@@ -1,7 +1,17 @@
 import type { ClipperRow, VideoRow } from '@/lib/db/board'
 
 /** earningsCents: prémios ganhos nesta competição (null se o streamer oculta as quantias). discord: se o clipper o associou. */
-export type ClipperDetails = { clipper: ClipperRow; videos: VideoRow[]; earningsCents?: number | null; discord?: string | null }
+export type ClipperDetails = { clipper: ClipperRow; videos: VideoRow[]; hasMore?: boolean; earningsCents?: number | null; discord?: string | null }
+export type ClipOrder = 'views' | 'recent'
+export type ClipsPage = { videos: VideoRow[]; hasMore: boolean }
+
+/** Página seguinte dos clips de um clipper (60 de cada vez), por visualizações ou recentes. */
+export async function loadClipperVideos(slug: string, participantId: string, periodKey: string, order: ClipOrder, offset: number): Promise<ClipsPage> {
+  const query = new URLSearchParams({ periodo: periodKey, ordem: order, desde: String(offset) })
+  const response = await fetch(`/api/leaderboards/${encodeURIComponent(slug)}/clippers/${encodeURIComponent(participantId)}?${query}`)
+  if (!response.ok) throw new Error('Clipper indisponível')
+  return await response.json() as ClipsPage
+}
 type Entry = { at: number; promise: Promise<ClipperDetails>; value?: ClipperDetails }
 
 const MAX_AGE = 60_000
