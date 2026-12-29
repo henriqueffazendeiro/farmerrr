@@ -166,7 +166,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
       description="Os prémios ficaram registados como entregues. Um novo mês já começou: boa sorte aos teus clippers!" action="Fechar" />}
     {banned && <BannedPopup slug={leaderboard.slug} reason={banned.reason} />}
     {clipperData && !banned && entrou === '1' && <PageReady param="entrou" title="Inscrição feita"
-      description="A conta do TikTok está ligada."
+      hashtags={{ slug: leaderboard.slug }}
       action="Ver competição" />}
     {withdrawn && !banned && <PageReady param={['premios', 'valor']} title="Prémio levantado" celebration="money"
       image="https://cdn.7tv.app/emote/01HRBKB9T000072EX513ZQ4552/4x.png"

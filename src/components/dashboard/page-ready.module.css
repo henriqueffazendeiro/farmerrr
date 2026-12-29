@@ -11,6 +11,7 @@
 .enter:focus-visible, .close:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
 .content p.waiting { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 28px; padding: 13px 20px; border-radius: 6px; background: var(--color-surface-2); color: var(--color-fg-muted); font-size: 14px; }
 .waiting svg { flex-shrink: 0; animation: spin 1s linear infinite; }
+.tags strong { color: var(--color-fg); font-weight: 600; }
 .notice { padding: 12px; background: var(--color-surface-2); border-radius: 6px; }
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 2; pointer-events: none; }
 @keyframes spin { to { transform: rotate(360deg); } }

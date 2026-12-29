@@ -1,9 +1,10 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { LoaderCircle, X } from 'lucide-react'
 import { CelebrationConfetti } from './celebration-confetti'
+import { liveTagFor } from '@/components/lives/live-clips'
 import styles from './page-ready.module.css'
 
 type Props = {
@@ -22,6 +23,23 @@ type Props = {
   dismissKey?: string
   /** Pop-up de espera: sem botão principal (só o X fecha, o Esc não); mostra este texto com um círculo a rodar. */
   waiting?: string
+  /** Clipper acabado de entrar: em vez da descrição, lembra as hashtags da competição (#slug) e da live de hoje (#29/12). */
+  hashtags?: { slug: string }
+}
+
+/** O # do dia de hoje (#29/12), calculado no browser para ser a data local de quem lê. */
+function useTodayTag() {
+  const [tag, setTag] = useState('')
+  useEffect(() => {
+    const now = new Date()
+    setTag(liveTagFor(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`))
+  }, [])
+  return tag
+}
+
+function Hashtags({ slug }: { slug: string }) {
+  const today = useTodayTag()
+  return <p id="page-ready-description" className={styles.tags}>Usa <strong>#{slug}</strong> na descrição para o clip ser elegível e <strong>{today || '#dia/mês'}</strong> para o associar à live de hoje.</p>
 }
 
 function SubmitAction({ label, pendingLabel }: { label: string; pendingLabel?: string }) {
@@ -30,7 +48,7 @@ function SubmitAction({ label, pendingLabel }: { label: string; pendingLabel?: s
 }
 
 /** Pop-up de celebração: "Página pronta" para o streamer; também usado quando um clipper entra na competição. */
-export function PageReady({ title = 'Página pronta', description = 'Está tudo preparado para receber a comunidade.', action = 'Ver página', param = 'criada', image = '/popcat.webp', celebration = 'confetti', submit, dismissKey, waiting }: Props = {}) {
+export function PageReady({ title = 'Página pronta', description = 'Está tudo preparado para receber a comunidade.', action = 'Ver página', param = 'criada', image = '/popcat.webp', celebration = 'confetti', submit, dismissKey, waiting, hashtags }: Props = {}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [closed, setClosed] = useState(false)
   const [notice, setNotice] = useState('')
@@ -73,7 +91,7 @@ export function PageReady({ title = 'Página pronta', description = 'Está tudo 
       <button type="button" className={`${styles.close} press`} aria-label="Fechar" onClick={close}><X size={18} /></button>
       <img className={styles.check} src={image} alt="" width={128} height={128} />
       <h1 id="page-ready-title">{title}</h1>
-      <p id="page-ready-description">{description}</p>
+      {hashtags ? <Hashtags slug={hashtags.slug} /> : <p id="page-ready-description">{description}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       {waiting ? <p role="status" className={styles.waiting}><LoaderCircle size={16} aria-hidden="true" />{waiting}</p> : submit ? <form action={submit.action} onSubmit={() => { if (dismissKey) try { localStorage.setItem(dismissKey, '1') } catch { /* Storage may be disabled. */ } }}>
         {Object.entries(submit.fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
