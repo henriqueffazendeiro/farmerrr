@@ -20,7 +20,7 @@ export async function redeemInvite(profileId: string) {
   // Já gasto por esta mesma conta (ex.: no registo, e agora no onboarding) também conta.
   const mine = claimed ?? (await db.from('courtesy_invites').select('code').eq('code', code).eq('used_by', profileId).maybeSingle()).data
   if (!mine) { jar.delete(INVITE_COOKIE); return false }
-  const { error } = await db.from('subscriptions').upsert({ profile_id: profileId, status: 'active', plan: 'cortesia' }, { onConflict: 'profile_id' })
+  const { error } = await db.from('subscriptions').upsert({ profile_id: profileId, status: 'active', plan: 'cortesia', current_period_end: null }, { onConflict: 'profile_id' })
   if (error) { console.error('[convite]', error.message); return false }
   jar.delete(INVITE_COOKIE)
   return true

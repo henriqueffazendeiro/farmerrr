@@ -1,6 +1,6 @@
 import 'server-only'
 import { requireAdmin } from '@/lib/admin/access'
-import { isActive } from '@/lib/billing/stripe'
+import { isMemberRow } from '@/lib/billing/stripe'
 import { PREVIEW_MEMBER_SLUGS, SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { currentPeriodKey } from '@/lib/period'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -48,7 +48,7 @@ export async function getAdminOverview() {
     readAll((a, b) => db.from('leaderboard_participants').select('leaderboard_id,clipper_profile_id,status,joined_at').order('id').range(a, b)),
     readAll((a, b) => db.from('social_accounts').select('id,clipper_profile_id,provider_user_id,username,display_name,avatar_url,profile_url,status,last_synced_at,created_at').order('id').range(a, b)),
     readAll((a, b) => db.from('videos').select('social_account_id,latest_views').eq('is_deleted', false).order('id').range(a, b)),
-    readAll((a, b) => db.from('subscriptions').select('profile_id,status,plan').order('id').range(a, b)),
+    readAll((a, b) => db.from('subscriptions').select('profile_id,status,plan,current_period_end').order('id').range(a, b)),
     readAll((a, b) => db.from('prize_payments').select('id,leaderboard_id,prizes_cents,fee_cents,status,method').order('id').range(a, b)),
     readAll((a, b) => db.from('prize_payouts').select('payment_id,amount_cents,status,last_error').order('id').range(a, b)),
     readAll((a, b) => db.from('stream_connections').select('creator_id,platform,channel_name,status').order('id').range(a, b)),
@@ -86,7 +86,7 @@ export async function getAdminOverview() {
     const subscription = subscriptionOf.get(user.id)
     return {
       id: user.id, email: user.email ?? 'sem email', createdAt: user.created_at, lastSignInAt: user.last_sign_in_at ?? null,
-      plan: !isActive(subscription) ? 'Gratuito' : subscription?.plan === 'cortesia' ? 'Cortesia' : 'Membro',
+      plan: !isMemberRow(subscription) ? 'Gratuito' : subscription?.plan === 'cortesia' ? 'Cortesia' : 'Membro',
       slugs: boards.filter((board) => creatorOf.get(board.creator_id)?.owner_id === user.id).map((board) => board.slug),
     }
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt))

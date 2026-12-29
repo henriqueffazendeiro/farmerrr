@@ -39,7 +39,10 @@ export type SubscriptionRow = {
 
 /** Estados que mantêm a página pública. 'past_due': o Stripe ainda está a tentar cobrar (dá margem ao streamer). */
 export const ACTIVE_STATUSES: SubscriptionStatus[] = ['trialing', 'active', 'past_due']
-export const isActive = (row: Pick<SubscriptionRow, 'status'> | null | undefined) => !!row && ACTIVE_STATUSES.includes(row.status)
+type StatusRow = Pick<SubscriptionRow, 'status'> & Partial<Pick<SubscriptionRow, 'plan' | 'current_period_end'>>
+/** Uma cortesia com data de fim (ex.: oferta até ao fim de janeiro) deixa de contar a partir dessa data. */
+const courtesyExpired = (row: StatusRow, now = Date.now()) => row.plan === 'cortesia' && !!row.current_period_end && Date.parse(row.current_period_end) <= now
+export const isActive = (row: StatusRow | null | undefined, now = Date.now()) => !!row && ACTIVE_STATUSES.includes(row.status) && !courtesyExpired(row, now)
 
 export async function getSubscription(profileId: string): Promise<SubscriptionRow | null> {
   const { data } = await createAdminClient().from('subscriptions')
@@ -48,9 +51,28 @@ export async function getSubscription(profileId: string): Promise<SubscriptionRo
   return data
 }
 
+/** Dias depois do fim do mês em que a adesão acabou durante os quais ainda se é membro, para pagar os prémios desse mês sem taxa. */
+export const MEMBER_GRACE_DAYS = 7
+
+/** Até quando uma adesão que acaba em `endIso` ainda conta como membro: 7 dias depois do fim desse mês (em Lisboa). */
+export function memberGraceEnd(endIso: string): Date {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit' })
+    .formatToParts(new Date(Date.parse(endIso) - 1))
+  const year = Number(parts.find(p => p.type === 'year')?.value)
+  const month = Number(parts.find(p => p.type === 'month')?.value) // 1–12: Date.UTC(year, month) é o mês seguinte
+  return new Date(Date.UTC(year, month, 1 + MEMBER_GRACE_DAYS))
+}
+
+/** É membro com esta subscrição? Adesão ou cortesia ativas, ou acabadas há pouco (até 7 dias depois do fim desse mês). */
+export function isMemberRow(row: StatusRow | null | undefined, now = Date.now()): boolean {
+  if (isActive(row, now)) return true
+  if (!row?.current_period_end || !(row.status === 'canceled' || courtesyExpired(row, now))) return false
+  return now < memberGraceEnd(row.current_period_end).getTime()
+}
+
 /** É membro (adesão anual ativa, ou acesso de cortesia)? Os membros não pagam a taxa do farmerrr sobre os prémios. */
 export async function isMember(profileId: string) {
-  return isActive(await getSubscription(profileId))
+  return isMemberRow(await getSubscription(profileId))
 }
 
 /** O dono deste creator é membro? */

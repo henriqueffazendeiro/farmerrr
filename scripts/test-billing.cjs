@@ -82,3 +82,20 @@ test('A subscription without profile is found through the Stripe customer', asyn
   await mod.saveSubscription(sub({ metadata: {} }));
   assert.equal(state.writes[0].profile_id, 'owner');
 });
+
+test('Membership lasts until 7 days after the month it ends, for paying that month’s prizes', () => {
+  const billing = load('src/lib/billing/stripe.ts', { '@/lib/supabase/admin': { createAdminClient: () => ({}) }, stripe: function Stripe() {} });
+  const january = { status: 'active', plan: 'cortesia', current_period_end: '2027-02-01T00:00:00+00:00' };
+  assert.equal(billing.memberGraceEnd(january.current_period_end).toISOString(), '2027-02-08T00:00:00.000Z');
+  assert.equal(billing.isMemberRow(january, Date.parse('2027-01-15T12:00:00Z')), true);
+  assert.equal(billing.isMemberRow(january, Date.parse('2027-02-07T23:00:00Z')), true);
+  assert.equal(billing.isMemberRow(january, Date.parse('2027-02-08T00:00:01Z')), false);
+  // Uma adesão paga cancelada a meio do mês vale até 7 dias depois do fim desse mês.
+  const canceled = { status: 'canceled', plan: 'yearly', current_period_end: '2027-03-14T10:00:00Z' };
+  assert.equal(billing.isMemberRow(canceled, Date.parse('2027-04-05T00:00:00Z')), true);
+  assert.equal(billing.isMemberRow(canceled, Date.parse('2027-04-09T00:00:00Z')), false);
+  // Sem data de fim, cortesia é para sempre; sem subscrição, não é membro.
+  assert.equal(billing.isMemberRow({ status: 'active', plan: 'cortesia', current_period_end: null }), true);
+  assert.equal(billing.isMemberRow(null), false);
+  assert.equal(billing.isMemberRow({ status: 'incomplete', plan: 'creator', current_period_end: '2027-01-01T00:00:00Z' }, Date.parse('2027-01-02T00:00:00Z')), false);
+});
