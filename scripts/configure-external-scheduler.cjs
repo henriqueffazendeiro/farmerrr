@@ -3,8 +3,8 @@ loadEnvConfig(process.cwd());
 const { checkProductionCrons, origin } = require('./check-production-crons.cjs');
 const definitions = [
   { title: 'farmerrr · Detetar lives', path: '/api/cron/streams', minutes: [-1] },
-  { title: 'farmerrr · Agendar clippers', path: '/api/cron/schedule', minutes: [0, 15, 30, 45] },
-  { title: 'farmerrr · Atualizar clippers', path: '/api/cron/sync?limit=1', minutes: [-1] },
+  { title: 'farmerrr · Agendar clippers', path: '/api/cron/schedule', minutes: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] },
+  { title: 'farmerrr · Atualizar clippers', path: '/api/cron/sync?limit=5&background=1', minutes: [-1] },
   { title: 'farmerrr · Gerar recaps', path: '/api/cron/recaps', minutes: [5] },
 ];
 async function api(path, method = 'GET', body) {
@@ -22,7 +22,8 @@ async function main() {
   if (listed.someFailed || !Array.isArray(listed.jobs)) throw new Error('Não foi possível obter a lista completa de tarefas.');
   const targets = definitions.map(definition => {
     const url = new URL(definition.path, origin).href;
-    const matching = listed.jobs.filter(job => job.url === url);
+    // Pelo nome também: assim uma tarefa cujo endereço mudou é atualizada em vez de duplicada.
+    const matching = listed.jobs.filter(job => job.url === url || job.title === definition.title);
     if (matching.length > 1) throw new Error(`Há tarefas duplicadas para ${definition.path}; rever antes de ativar.`);
     return { definition, url, existing: matching[0] };
   });

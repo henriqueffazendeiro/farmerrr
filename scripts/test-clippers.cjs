@@ -143,8 +143,12 @@ test('Scheduler skips old public accounts and resumes incomplete official import
     '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/sync/account': {},
     '@/lib/providers/types': types, '@/lib/providers/registry': { isMockMode: () => false },
   });
-  assert.equal((await queue.scheduleJobs()).enqueued, 2);
+  assert.equal((await queue.scheduleJobs(Date.parse('2026-12-29T12:15:00Z'))).enqueued, 2);
   assert.deepEqual(enqueued.map(x => [x.p_social_account_id, x.p_kind]), [['official', 'discover'], ['official', 'refresh']]);
+  // Entre as marcas dos 15 minutos só se procuram clips novos; as views continuam ao ritmo de antes.
+  enqueued.length = 0;
+  assert.equal((await queue.scheduleJobs(Date.parse('2026-12-29T12:20:00Z'))).enqueued, 1);
+  assert.deepEqual(enqueued.map(x => x.p_kind), ['discover']);
 });
 
 test('Large imports persist and resume cursor; legacy accounts never call the provider', async () => {
@@ -163,15 +167,17 @@ test('Large imports persist and resume cursor; legacy accounts never call the pr
     '@/lib/providers/registry': { isMockMode: () => false }, '@/lib/providers/tiktok': { tiktokProvider: provider },
     '@/lib/sync/tokens': { usableTokens: async () => ({}), markNeedsReauth: async () => { account.status = 'needs_reauth'; } },
     '@/lib/sync/thumbnails': {}, '@/lib/sync/history': { recomputeHistoryForAccount: async () => {} },
+    '@/lib/verification/verify': { verifyNewVideos: async () => {}, reviewAutoExclusions: async () => {} },
   });
   await sync.syncAccount('account');
   assert.deepEqual(cursors, [null, '4000', '3000']);
   assert.equal(account.discovery_cursor, '2000'); assert.equal(account.last_discovered_at, undefined);
   await sync.syncAccount('account');
-  assert.equal(cursors[3], '2000'); assert.equal(account.discovery_cursor, null); assert.ok(account.last_discovered_at);
+  // A meio da importação, lê primeiro a página mais recente e só depois continua.
+  assert.deepEqual(cursors.slice(3), [null, '2000']); assert.equal(account.discovery_cursor, null); assert.ok(account.last_discovered_at);
   account.provider_user_id = 'public:123';
   await assert.rejects(() => sync.syncAccount('account'), e => e.kind === 'auth');
-  assert.equal(account.status, 'needs_reauth'); assert.equal(cursors.length, 4);
+  assert.equal(account.status, 'needs_reauth'); assert.equal(cursors.length, 5);
 });
 test('OAuth code is not decoded twice and absent permissions are not invented', async () => {
   global.fetch = async (_url, init) => {

@@ -10,6 +10,7 @@ import { markNeedsReauth, usableTokens } from '@/lib/sync/tokens'
 import { persistThumbnail } from '@/lib/sync/thumbnails'
 import { tiktokProvider } from '@/lib/providers/tiktok'
 import { recomputeHistoryForAccount } from '@/lib/sync/history'
+import { reviewAutoExclusions, verifyNewVideos } from '@/lib/verification/verify'
 
 type Admin = SupabaseClient<Database>
 
@@ -64,8 +65,8 @@ async function insertNewVideos(
   admin: Admin,
   account: SocialAccount,
   incoming: ProviderVideo[],
-): Promise<number> {
-  if (incoming.length === 0) return 0
+): Promise<string[]> {
+  if (incoming.length === 0) return []
 
   const rows = await Promise.all(
     incoming.map(async (video) => ({
@@ -101,7 +102,7 @@ async function insertNewVideos(
       .map((v) => ({ videoId: byProviderId.get(v.providerVideoId)!, video: v })),
   )
 
-  return data?.length ?? 0
+  return (data ?? []).map((v) => v.id)
 }
 
 async function updateMetrics(
@@ -179,9 +180,17 @@ async function discover(
   provider: SocialProvider,
   account: SocialAccount,
   tokens: Awaited<ReturnType<typeof usableTokens>>,
-): Promise<{ discovered: number; refreshed: number; cursor: string | null }> {
+): Promise<{ discovered: number; refreshed: number; cursor: string | null; newIds: string[] }> {
   const collected: ProviderVideo[] = []
   let cursor: string | null = account.discovery_cursor ?? null
+
+  // A meio de uma importação grande, as páginas seguintes são de clips
+  // antigos: lê-se primeiro a página mais recente para os clips acabados de
+  // publicar não esperarem pelo fim da importação.
+  if (cursor) {
+    const newest = await provider.listVideos(tokens, { cursor: null, max: 20 })
+    collected.push(...newest.videos)
+  }
 
   const maxPages = MAX_DISCOVER_PAGES
   for (let page = 0; page < maxPages; page++) {
@@ -192,7 +201,12 @@ async function discover(
     if (!cursor) throw new ProviderError('Paginação incompleta do TikTok.', 'unknown')
   }
 
-  if (collected.length === 0) return { discovered: 0, refreshed: 0, cursor }
+  if (collected.length === 0) return { discovered: 0, refreshed: 0, cursor, newIds: [] }
+
+  // A página mais recente e a da importação podem repetir um vídeo.
+  const unique = [...new Map(collected.map((v) => [v.providerVideoId, v])).values()]
+  collected.length = 0
+  collected.push(...unique)
 
   const ids = collected.map((v) => v.providerVideoId)
   const { data: existing } = await admin
@@ -204,10 +218,10 @@ async function discover(
   const known = new Map((existing ?? []).map((v) => [v.provider_video_id, v]))
   const fresh = collected.filter((v) => !known.has(v.providerVideoId))
 
-  const discovered = await insertNewVideos(admin, account, fresh)
+  const newIds = await insertNewVideos(admin, account, fresh)
   const refreshed = await updateMetrics(admin, known, collected)
 
-  return { discovered, refreshed, cursor }
+  return { discovered: newIds.length, refreshed, cursor, newIds }
 }
 
 async function refreshMetrics(
@@ -299,8 +313,10 @@ async function runAccountSync(
       // 'discover' faz também o perfil: é uma chamada barata e mantém os
       // seguidores atualizados sem um job dedicado.
       await syncProfile(admin, provider, account, tokens)
-      const { discovered, refreshed, cursor } = await discover(admin, provider, account, tokens)
+      const { discovered, refreshed, cursor, newIds } = await discover(admin, provider, account, tokens)
       nextCursor = cursor
+      // Antes do ranking: um clip novo só conta depois de verificado.
+      await verifyNewVideos(admin, accountId, newIds)
       result = { discovered, refreshed, removed: 0 }
     }
   } catch (error) {
@@ -308,6 +324,11 @@ async function runAccountSync(
       await markNeedsReauth(admin, accountId)
     }
     throw error
+  }
+
+  if (kind !== 'profile') {
+    try { await reviewAutoExclusions(admin, accountId) }
+    catch (error) { console.error('Revisão da verificação automática falhou:', error instanceof Error ? error.message : error) }
   }
 
   const { error: rankError } = await admin.rpc('recompute_for_account', { p_social_account_id: accountId })

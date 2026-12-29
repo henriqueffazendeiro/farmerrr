@@ -11,6 +11,7 @@
     "streams:watch": "node scripts/watch-streams.cjs",
     "clippers:watch": "node scripts/watch-clippers.cjs",
     "test:clippers": "node --test scripts/test-clippers.cjs",
+    "test:verification": "node --test scripts/test-verification.cjs",
     "test:streams": "node --test scripts/test-streams.cjs",
     "stripe:setup": "node scripts/setup-stripe.cjs",
     "vercel:prod": "node scripts/configure-vercel-production.cjs",

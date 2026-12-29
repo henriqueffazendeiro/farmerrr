@@ -8,6 +8,9 @@ import { isMockMode } from '@/lib/providers/registry'
 
 const MAX_ATTEMPTS = 5
 
+/** De quanto em quanto tempo se procura clips novos em cada conta. */
+const DISCOVER_EVERY_MINUTES = 10
+
 /** Espera crescente entre tentativas: 15, 30, 60, 120 minutos. */
 function backoffMinutes(attempts: number): number {
   return Math.min(15 * 2 ** (attempts - 1), 240)
@@ -110,7 +113,7 @@ export type ScheduleReport = { accounts: number; enqueued: number }
  * Só toca em contas ligadas a competições a decorrer — quando uma competição
  * termina, as contas dela deixam de custar chamadas à API.
  */
-export async function scheduleJobs(): Promise<ScheduleReport> {
+export async function scheduleJobs(now = Date.now()): Promise<ScheduleReport> {
   const admin = createAdminClient()
 
   const { data: activeBoards } = await admin
@@ -140,8 +143,8 @@ export async function scheduleJobs(): Promise<ScheduleReport> {
 
   if (!accounts || accounts.length === 0) return { accounts: 0, enqueued: 0 }
 
-  const now = Date.now()
   let enqueued = 0
+  const refreshTick = new Date(now).getUTCMinutes() % 15 < 5
 
   for (const account of accounts) {
     if (/^(public|apify):/.test(account.provider_user_id)) continue
@@ -154,8 +157,8 @@ export async function scheduleJobs(): Promise<ScheduleReport> {
     const last = account.last_discovered_at ? new Date(account.last_discovered_at).getTime() : 0
     const minutesSince = (now - last) / 60_000
 
-    // Descoberta de clips novos: de 30 em 30 minutos.
-    if (account.discovery_cursor || minutesSince >= 30) {
+    // Descoberta de clips novos: de 10 em 10 minutos (o agendador corre de 5 em 5).
+    if (account.discovery_cursor || minutesSince >= DISCOVER_EVERY_MINUTES) {
       const { data } = await admin.rpc('enqueue_sync_job', {
         p_social_account_id: account.id,
         p_kind: 'discover',
@@ -166,6 +169,8 @@ export async function scheduleJobs(): Promise<ScheduleReport> {
 
     // Atualização de métricas: a cadência fina (1h / 6h / 24h por idade do
     // vídeo) é decidida dentro de syncAccount; aqui só damos a oportunidade.
+    // Continua de 15 em 15 minutos, como antes de o agendador passar a 5 em 5.
+    if (!refreshTick) continue
     const { data: refreshJob } = await admin.rpc('enqueue_sync_job', {
       p_social_account_id: account.id,
       p_kind: 'refresh',
