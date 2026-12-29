@@ -1,15 +1,18 @@
 import 'server-only'
 
 import { createAdminClient } from '@/lib/supabase/admin'
-import { syncAccount } from '@/lib/sync/account'
+import { dueVideosFilter, recomputeForAccounts, syncAccount } from '@/lib/sync/account'
 import { ProviderError } from '@/lib/providers/types'
-import type { SyncJob } from '@/lib/db/types'
+import type { SyncJob, SyncJobKind } from '@/lib/db/types'
 import { isMockMode } from '@/lib/providers/registry'
 
 const MAX_ATTEMPTS = 5
 
 /** De quanto em quanto tempo se procura clips novos em cada conta. */
 const DISCOVER_EVERY_MINUTES = 10
+
+/** Depois disto não se começa outra conta: a função tem 300 s para acabar tudo. */
+const BATCH_BUDGET_MS = 180_000
 
 /** Espera crescente entre tentativas: 15, 30, 60, 120 minutos. */
 function backoffMinutes(attempts: number): number {
@@ -56,52 +59,77 @@ export type QueueReport = {
   refreshed: number
 }
 
+async function markFailed(job: SyncJob, error: unknown): Promise<void> {
+  const attempts = job.attempts + 1
+  const message = error instanceof Error ? error.message
+    : (error as { message?: string } | null)?.message ?? String(error)
+
+  // Falha de autorização não se resolve com tentativas: a conta precisa
+  // de ser religada pelo clipper.
+  const permanent =
+    (error instanceof ProviderError && error.kind === 'auth') || attempts >= MAX_ATTEMPTS
+
+  await createAdminClient()
+    .from('sync_jobs')
+    .update({
+      status: permanent ? 'error' : 'pending',
+      attempts,
+      last_error: message.slice(0, 500),
+      finished_at: permanent ? new Date().toISOString() : null,
+      started_at: null,
+      scheduled_for: permanent
+        ? job.scheduled_for
+        : new Date(Date.now() + backoffMinutes(attempts) * 60_000).toISOString(),
+    })
+    .eq('id', job.id)
+}
+
 /** Consome a fila. Pensado para correr dentro do limite de tempo do cron. */
 export async function runQueue(limit = 10): Promise<QueueReport> {
+  const started = Date.now()
   const admin = createAdminClient()
   const jobs = await claim(limit)
 
   const report: QueueReport = { processed: 0, failed: 0, discovered: 0, refreshed: 0 }
+  const synced: SyncJob[] = []
+  const postponed: SyncJob[] = []
 
   for (const job of jobs) {
+    if (Date.now() - started > BATCH_BUDGET_MS) {
+      postponed.push(job)
+      continue
+    }
     try {
-      const result = await syncAccount(job.social_account_id, job.kind)
-
-      report.processed += 1
+      const result = await syncAccount(job.social_account_id, job.kind, { recompute: false })
+      synced.push(job)
       report.discovered += result.discovered
       report.refreshed += result.refreshed
-
-      await admin
-        .from('sync_jobs')
-        .update({ status: 'done', finished_at: new Date().toISOString(), last_error: null })
-        .eq('id', job.id)
     } catch (error) {
       report.failed += 1
-
-      const attempts = job.attempts + 1
-      const message = error instanceof Error ? error.message : String(error)
-
-      // Falha de autorização não se resolve com tentativas: a conta precisa
-      // de ser religada pelo clipper.
-      const permanent =
-        (error instanceof ProviderError && error.kind === 'auth') || attempts >= MAX_ATTEMPTS
-
-      await admin
-        .from('sync_jobs')
-        .update({
-          status: permanent ? 'error' : 'pending',
-          attempts,
-          last_error: message.slice(0, 500),
-          finished_at: permanent ? new Date().toISOString() : null,
-          started_at: null,
-          scheduled_for: permanent
-            ? job.scheduled_for
-            : new Date(Date.now() + backoffMinutes(attempts) * 60_000).toISOString(),
-        })
-        .eq('id', job.id)
+      await markFailed(job, error)
     }
   }
 
+  if (postponed.length > 0) {
+    await admin.from('sync_jobs').update({ status: 'pending', started_at: null }).in('id', postponed.map((job) => job.id))
+  }
+  if (synced.length === 0) return report
+
+  // As contas do lote costumam ser da mesma competição: recalcula-se uma vez
+  // no fim. Se falhar, os trabalhos voltam à fila como qualquer outra falha.
+  try {
+    await recomputeForAccounts(synced.map((job) => job.social_account_id))
+  } catch (error) {
+    report.failed += synced.length
+    for (const job of synced) await markFailed(job, error)
+    return report
+  }
+
+  await admin
+    .from('sync_jobs')
+    .update({ status: 'done', finished_at: new Date().toISOString(), last_error: null })
+    .in('id', synced.map((job) => job.id))
+  report.processed = synced.length
   return report
 }
 
@@ -143,41 +171,57 @@ export async function scheduleJobs(now = Date.now()): Promise<ScheduleReport> {
 
   if (!accounts || accounts.length === 0) return { accounts: 0, enqueued: 0 }
 
-  let enqueued = 0
-  const refreshTick = new Date(now).getUTCMinutes() % 15 < 5
+  const eligible = accounts.filter((account) => !/^(public|apify):/.test(account.provider_user_id)
+    && account.provider_user_id.startsWith('mock-') === isMockMode())
+  if (eligible.length === 0) return { accounts: accounts.length, enqueued: 0 }
 
-  for (const account of accounts) {
-    if (/^(public|apify):/.test(account.provider_user_id)) continue
-    if (account.provider_user_id.startsWith('mock-') !== isMockMode()) continue
-    const { data: failed, error: failedError } = await admin.from('sync_jobs').select('id')
-      .eq('social_account_id', account.id).eq('status', 'error')
-      .gte('finished_at', new Date(now - 6 * 3_600_000).toISOString()).limit(1)
-    if (failedError) throw failedError
-    if (failed?.length) continue
-    const last = account.last_discovered_at ? new Date(account.last_discovered_at).getTime() : 0
-    const minutesSince = (now - last) / 60_000
+  // Numa só leitura: o que já está na fila e as contas que falharam há pouco
+  // (essas esperam 6 horas).
+  const { data: jobs, error: jobsError } = await admin.from('sync_jobs')
+    .select('social_account_id, kind, status')
+    .in('social_account_id', eligible.map((account) => account.id))
+    .or(`status.in.(pending,running),and(status.eq.error,finished_at.gte.${new Date(now - 6 * 3_600_000).toISOString()})`)
+  if (jobsError) throw jobsError
+  const failed = new Set((jobs ?? []).filter((job) => job.status === 'error').map((job) => job.social_account_id))
+  const queued = new Set((jobs ?? []).filter((job) => job.status !== 'error').map((job) => `${job.social_account_id}:${job.kind}`))
+  const ready = eligible.filter((account) => !failed.has(account.id))
+  if (ready.length === 0) return { accounts: accounts.length, enqueued: 0 }
 
-    // Descoberta de clips novos: de 10 em 10 minutos (o agendador corre de 5 em 5).
-    if (account.discovery_cursor || minutesSince >= DISCOVER_EVERY_MINUTES) {
-      const { data } = await admin.rpc('enqueue_sync_job', {
-        p_social_account_id: account.id,
-        p_kind: 'discover',
-        p_priority: 50,
-      })
-      if (data) enqueued += 1
-    }
-
-    // Atualização de métricas: a cadência fina (1h / 6h / 24h por idade do
-    // vídeo) é decidida dentro de syncAccount; aqui só damos a oportunidade.
-    // Continua de 15 em 15 minutos, como antes de o agendador passar a 5 em 5.
-    if (!refreshTick) continue
-    const { data: refreshJob } = await admin.rpc('enqueue_sync_job', {
-      p_social_account_id: account.id,
-      p_kind: 'refresh',
-      p_priority: 100,
+  // Descoberta de clips novos: de 10 em 10 minutos (o agendador corre de 5 em 5).
+  const wanted: { social_account_id: string; kind: SyncJobKind; priority: number }[] = ready
+    .filter((account) => {
+      const last = account.last_discovered_at ? new Date(account.last_discovered_at).getTime() : 0
+      return account.discovery_cursor || (now - last) / 60_000 >= DISCOVER_EVERY_MINUTES
     })
-    if (refreshJob) enqueued += 1
+    .map((account) => ({ social_account_id: account.id, kind: 'discover', priority: 50 }))
+
+  // Atualização de métricas: de 15 em 15 minutos, e só nas contas com vídeos
+  // por atualizar. O que não couber nas 1000 linhas fica para a volta seguinte.
+  if (new Date(now).getUTCMinutes() % 15 < 5) {
+    const { data: due, error: dueError } = await admin.from('videos').select('social_account_id')
+      .in('social_account_id', ready.map((account) => account.id)).eq('is_deleted', false)
+      .or(dueVideosFilter(now))
+      .order('metrics_updated_at', { ascending: true, nullsFirst: true }).limit(1000)
+    if (dueError) throw dueError
+    for (const id of new Set((due ?? []).map((video) => video.social_account_id))) {
+      wanted.push({ social_account_id: id, kind: 'refresh', priority: 100 })
+    }
   }
 
+  const missing = wanted.filter((job) => !queued.has(`${job.social_account_id}:${job.kind}`))
+  if (missing.length === 0) return { accounts: accounts.length, enqueued: 0 }
+
+  const { error } = await admin.from('sync_jobs').insert(missing)
+  if (!error) return { accounts: accounts.length, enqueued: missing.length }
+  if (error.code !== '23505') throw error
+
+  // Alguém pôs um destes trabalhos na fila entretanto: um a um, sem duplicar.
+  let enqueued = 0
+  for (const job of missing) {
+    const { data } = await admin.rpc('enqueue_sync_job', {
+      p_social_account_id: job.social_account_id, p_kind: job.kind, p_priority: job.priority,
+    })
+    if (data) enqueued += 1
+  }
   return { accounts: accounts.length, enqueued }
 }

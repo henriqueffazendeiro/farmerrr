@@ -68,6 +68,10 @@ function fakeDb(tables) {
       if (op === 'delete') { tables[name] = tables[name].filter(r => !match(r)); return { data: null, error: null }; }
       if (op === 'update') { tables[name].filter(match).forEach(r => Object.assign(r, payload)); return { data: null, error: null }; }
       if (op === 'upsert') { for (const row of payload) if (!tables[name].some(r => r.leaderboard_id === row.leaderboard_id && r.video_id === row.video_id)) tables[name].push({ id: `x${tables[name].length + 1}`, created_at: '', ...row }); return { data: null, error: null }; }
+      // Junções que o PostgREST faz pelas chaves estrangeiras.
+      if (name === 'video_exclusions') rows = rows.map(r => { const v = tables.videos.find(x => x.id === r.video_id); return { ...r, videos: v, 'videos.social_account_id': v.social_account_id }; });
+      if (name === 'leaderboard_participants') rows = rows.map(r => { const lb = tables.leaderboards.find(x => x.id === r.leaderboard_id);
+        return { ...r, leaderboards: { ...lb, creators: { ...tables.creators.find(c => c.id === lb.creator_id), stream_connections: tables.stream_connections.filter(c => c.creator_id === lb.creator_id) } } }; });
       const data = rows.filter(match);
       return { data, error: null };
     };
@@ -104,21 +108,22 @@ test('Clip novo sem o streamer na legenda não conta, até a legenda o referir',
     video_exclusions: [],
   };
   const db = fakeDb(tables);
-  await verify.verifyNewVideos(db, 'acc', tables.videos.map(v => v.id));
+  const account = tables.social_accounts[0];
+  await verify.verifyNewVideos(db, account, tables.videos.map(v => v.id));
   assert.deepEqual(tables.video_exclusions.map(x => [x.video_id, x.reason]).sort(), [
     ['v-empty', verify.REASON_REJECTED], ['v-other', verify.REASON_REJECTED]]);
 
   // Sem mudanças na legenda, nada muda.
-  await verify.reviewAutoExclusions(db, 'acc');
+  await verify.reviewAutoExclusions(db, account);
   assert.equal(tables.video_exclusions.length, 2);
 
   // O clipper acrescenta a hashtag depois: o clip volta a contar.
   tables.videos.find(v => v.id === 'v-other').caption = 'Muita aura #fy #benji';
-  await verify.reviewAutoExclusions(db, 'acc');
+  await verify.reviewAutoExclusions(db, account);
   assert.deepEqual(tables.video_exclusions.map(x => x.video_id), ['v-empty']);
 
   // Uma exclusão feita à mão pelo streamer nunca é mexida.
   tables.video_exclusions.push({ id: 'manual', leaderboard_id: 'lb', video_id: 'v-caption', reason: 'Repost' });
-  await verify.reviewAutoExclusions(db, 'acc');
+  await verify.reviewAutoExclusions(db, account);
   assert.ok(tables.video_exclusions.some(x => x.id === 'manual'));
 });

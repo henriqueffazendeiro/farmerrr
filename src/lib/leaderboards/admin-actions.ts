@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getMyCreator, getMyLeaderboard, getOwnedLeaderboard } from '@/lib/db/queries'
 import { seedAvailable, seedDemoCompetition, seedLeaderboard } from '@/lib/dev/seed'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { recomputeHistoryForAccount } from '@/lib/sync/history'
+import { recomputeHistory } from '@/lib/sync/history'
 
 async function slugOf(leaderboardId: string) {
   const supabase = await createClient()
@@ -33,16 +33,7 @@ async function refresh(leaderboardId: string) {
   const { data: participants } = await supabase.from('leaderboard_participants')
     .select('clipper_profile_id').eq('leaderboard_id', leaderboardId).eq('status', 'active')
   if (participants?.length) {
-    const admin = createAdminClient()
-    const { data: accounts, error } = await admin.from('social_accounts').select('id,clipper_profile_id')
-      .in('clipper_profile_id', participants.map(p => p.clipper_profile_id))
-    if (error) throw error
-    const seen = new Set<string>()
-    for (const account of accounts ?? []) {
-      if (seen.has(account.clipper_profile_id)) continue
-      seen.add(account.clipper_profile_id)
-      await recomputeHistoryForAccount(admin, account.id)
-    }
+    await recomputeHistory(createAdminClient(), participants.map(p => p.clipper_profile_id))
   }
 
   const slug = await slugOf(leaderboardId)

@@ -127,28 +127,65 @@ test('Token renewal persists rotated credentials and rejects identity substituti
   assert.equal(writes[1].status, 'needs_reauth');
 });
 
-test('Scheduler skips old public accounts and resumes incomplete official imports', async () => {
-  const enqueued = [];
+test('Scheduler skips old public accounts, resumes imports and only refreshes accounts with due videos', async () => {
+  const inserted = [];
+  const now = Date.parse('2026-12-29T12:15:00Z');
+  const official = id => ({ id, provider_user_id: id, last_discovered_at: new Date(now).toISOString() });
   const rows = [
     { id: 'legacy', provider_user_id: 'public:1' },
     { id: 'apify', provider_user_id: 'apify:2' },
     { id: 'mock', provider_user_id: 'mock-3' },
-    { id: 'official', provider_user_id: 'open-id', discovery_cursor: '1000', last_discovered_at: new Date().toISOString() },
+    { ...official('official'), discovery_cursor: '1000' }, official('idle'), official('queued'), official('failed'),
   ];
+  const tables = { leaderboards: [{ id: 'board' }], leaderboard_participants: [{ clipper_profile_id: 'profile' }], social_accounts: rows,
+    videos: ['official', 'official', 'queued', 'failed'].map(id => ({ social_account_id: id })),
+    sync_jobs: [{ social_account_id: 'queued', kind: 'refresh', status: 'pending' }, { social_account_id: 'failed', kind: 'discover', status: 'error' }] };
   const db = { from(table) {
-    const data = { leaderboards: [{ id: 'board' }], leaderboard_participants: [{ clipper_profile_id: 'profile' }], social_accounts: rows, sync_jobs: [] }[table];
-    const q = { select() { return q; }, eq() { return q; }, in() { return q; }, gte() { return q; }, limit() { return q; }, then(resolve) { return Promise.resolve({ data }).then(resolve); } }; return q;
-  }, async rpc(name, args) { enqueued.push(args); return { data: 'job' }; } };
+    let ids = null;
+    const q = { in(key, values) { if (key === 'social_account_id') ids = values; return q; }, insert(rows) { inserted.push(...rows); return q; },
+      then(resolve) { return Promise.resolve({ data: ids ? tables[table].filter(r => ids.includes(r.social_account_id)) : tables[table], error: null }).then(resolve); } };
+    for (const name of ['select', 'eq', 'or', 'order', 'limit']) q[name] = () => q;
+    return q;
+  } };
   const queue = load('src/lib/sync/queue.ts', {
-    '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/sync/account': {},
+    '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/sync/account': { dueVideosFilter: () => '' },
     '@/lib/providers/types': types, '@/lib/providers/registry': { isMockMode: () => false },
   });
-  assert.equal((await queue.scheduleJobs(Date.parse('2026-12-29T12:15:00Z'))).enqueued, 2);
-  assert.deepEqual(enqueued.map(x => [x.p_social_account_id, x.p_kind]), [['official', 'discover'], ['official', 'refresh']]);
-  // Entre as marcas dos 15 minutos só se procuram clips novos; as views continuam ao ritmo de antes.
-  enqueued.length = 0;
-  assert.equal((await queue.scheduleJobs(Date.parse('2026-12-29T12:20:00Z'))).enqueued, 1);
-  assert.deepEqual(enqueued.map(x => x.p_kind), ['discover']);
+  assert.equal((await queue.scheduleJobs(now)).enqueued, 2);
+  assert.deepEqual(inserted.map(x => [x.social_account_id, x.kind]), [['official', 'discover'], ['official', 'refresh']]);
+  // Entre as marcas dos 15 minutos só se procuram clips novos.
+  inserted.length = 0;
+  assert.equal((await queue.scheduleJobs(now + 5 * 60_000)).enqueued, 1);
+  assert.deepEqual(inserted.map(x => x.kind), ['discover']);
+});
+
+test('Queue recomputes once per batch, isolates failures and retries when the recompute fails', async () => {
+  const jobs = ['a', 'b', 'c'].map(id => ({ id, social_account_id: `acc-${id}`, kind: 'discover', attempts: 0, status: 'pending' }));
+  const recomputed = []; let broken = false;
+  const db = { from() {
+    let payload = null, ids = null, one = null;
+    const q = { update(p) { payload = p; return q; }, in(_k, v) { ids = v; return q; }, eq(k, v) { if (k === 'id') one = v; return q; },
+      then(resolve) {
+        const hit = jobs.filter(j => ids?.includes(j.id) || one === j.id);
+        if (payload) hit.forEach(j => Object.assign(j, payload));
+        return Promise.resolve({ data: payload ? hit.map(j => ({ ...j })) : jobs, error: null }).then(resolve);
+      } };
+    for (const name of ['select', 'lt', 'lte', 'order', 'limit']) q[name] = () => q;
+    return q;
+  } };
+  const queue = load('src/lib/sync/queue.ts', {
+    '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/providers/types': types, '@/lib/providers/registry': {},
+    '@/lib/sync/account': { dueVideosFilter: () => '',
+      syncAccount: async (id, _kind, options) => { assert.equal(options.recompute, false); if (id === 'acc-b') throw new Error('falhou'); return { discovered: 1, refreshed: 2, removed: 0 }; },
+      recomputeForAccounts: async ids => { recomputed.push(ids); if (broken) throw { message: 'ranking' }; } },
+  });
+  assert.deepEqual(await queue.runQueue(5), { processed: 2, failed: 1, discovered: 2, refreshed: 4 });
+  assert.deepEqual(recomputed, [['acc-a', 'acc-c']]);
+  assert.deepEqual(jobs.map(j => j.status), ['done', 'pending', 'done']);
+  assert.equal(jobs[1].attempts, 1); assert.equal(jobs[1].last_error, 'falhou');
+  broken = true;
+  assert.equal((await queue.runQueue(5)).processed, 0);
+  assert.deepEqual(jobs.map(j => j.status), ['pending', 'pending', 'pending']); assert.equal(jobs[0].last_error, 'ranking');
 });
 
 test('Large imports persist and resume cursor; legacy accounts never call the provider', async () => {
@@ -159,14 +196,14 @@ test('Large imports persist and resume cursor; legacy accounts never call the pr
     listVideos: async (_tokens, options) => { cursors.push(options.cursor); page++; return { videos: [], hasMore: page < 4, cursor: String(5000 - page * 1000) }; } };
   const db = { from(table) {
     const q = { update(payload) { if (table === 'social_accounts') { Object.assign(account, payload); updates.push(payload); } return q; },
-      select() { return q; }, eq() { return q; }, lt() { return q; }, maybeSingle: async () => ({ data: account }),
-      then(resolve) { return Promise.resolve({ error: null }).then(resolve); } }; return q;
+      select() { return q; }, eq() { return q; }, lt() { return q; }, in() { return q; }, maybeSingle: async () => ({ data: { ...account } }),
+      then(resolve) { return Promise.resolve({ data: [], error: null }).then(resolve); } }; return q;
   }, rpc: async () => ({ error: null }) };
   const sync = load('src/lib/sync/account.ts', {
     '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/providers/types': types,
     '@/lib/providers/registry': { isMockMode: () => false }, '@/lib/providers/tiktok': { tiktokProvider: provider },
     '@/lib/sync/tokens': { usableTokens: async () => ({}), markNeedsReauth: async () => { account.status = 'needs_reauth'; } },
-    '@/lib/sync/thumbnails': {}, '@/lib/sync/history': { recomputeHistoryForAccount: async () => {} },
+    '@/lib/sync/thumbnails': {}, '@/lib/sync/history': { recomputeHistory: async () => {} },
     '@/lib/verification/verify': { verifyNewVideos: async () => {}, reviewAutoExclusions: async () => {} },
   });
   await sync.syncAccount('account');
@@ -178,6 +215,58 @@ test('Large imports persist and resume cursor; legacy accounts never call the pr
   account.provider_user_id = 'public:123';
   await assert.rejects(() => sync.syncAccount('account'), e => e.kind === 'auth');
   assert.equal(account.status, 'needs_reauth'); assert.equal(cursors.length, 5);
+});
+
+test('Discovery writes in bulk, only changed videos, and walks the whole catalogue once per 6 hours', async () => {
+  const page = n => Array.from({ length: 20 }, (_, i) => `v${n * 20 + i}`);
+  const video = id => ({ providerVideoId: id, url: null, caption: null, views: 10, likes: 1, comments: 0, shares: 0, publishedAt: new Date() });
+  const stored = id => ({ id: `row-${id}`, provider_video_id: id, url: 'u', caption: 'c', latest_views: 10, latest_likes: 1, latest_comments: 0, latest_shares: 0, is_deleted: false });
+  const provider = { getAccount: async () => ({ providerUserId: 'open-id' }), listVideos: async (_t, { cursor }) => {
+    const n = cursor ? 10 - Number(cursor) : 0;
+    return { videos: page(n).map(video).map(v => v.providerVideoId === 'v3' ? { ...v, views: 99 } : v), hasMore: true, cursor: String(9 - n) };
+  } };
+  const account = { id: 'account', clipper_profile_id: 'p', provider: 'tiktok', provider_user_id: 'open-id', status: 'connected', discovery_cursor: null };
+  let writes = [];
+  const db = { from(table) {
+    let op = 'select', ids = [];
+    const write = name => payload => { op = name; writes.push({ table, name, payload, ids: () => ids }); if (table === 'social_accounts') Object.assign(account, payload); return q; };
+    const q = { update: write('update'), upsert: write('upsert'), insert: write('insert'), in(_k, v) { ids = v; return q; },
+      maybeSingle: async () => ({ data: { ...account }, error: null }),
+      then(resolve) { return Promise.resolve({ data: table === 'videos' && op === 'select' ? ids.map(stored).map(v => v.provider_video_id === 'v5' ? { ...v, is_deleted: true } : v) : [], error: null }).then(resolve); } };
+    for (const name of ['select', 'eq', 'lt']) q[name] = () => q;
+    return q;
+  }, rpc: async () => ({ error: null }) };
+  const sync = load('src/lib/sync/account.ts', {
+    '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/providers/types': types,
+    '@/lib/providers/registry': { isMockMode: () => false }, '@/lib/providers/tiktok': { tiktokProvider: provider },
+    '@/lib/sync/tokens': { usableTokens: async () => ({}) }, '@/lib/sync/thumbnails': {}, '@/lib/sync/history': { recomputeHistory: async () => {} },
+    '@/lib/verification/verify': { verifyNewVideos: async () => {}, reviewAutoExclusions: async () => {} },
+  });
+
+  // Acabada de ler por completo: clips conhecidos na última página, não continua para trás.
+  account.last_discovered_at = new Date().toISOString();
+  assert.equal((await sync.syncAccount('account')).refreshed, 60);
+  assert.equal(account.discovery_cursor, null);
+  const videos = writes.filter(w => w.table === 'videos');
+  assert.deepEqual(videos.map(w => w.name), ['upsert', 'update']);
+  // Só o que mudou (views) ou voltou a ficar público; o resto leva apenas a hora da leitura.
+  assert.deepEqual(videos[0].payload.map(v => [v.id, v.latest_views, v.is_deleted, v.caption]), [['row-v3', 99, false, 'c'], ['row-v5', 10, false, 'c']]);
+  assert.deepEqual(Object.keys(videos[1].payload), ['metrics_updated_at']); assert.equal(videos[1].ids().length, 58);
+  assert.deepEqual(writes.filter(w => w.table === 'video_metrics').flatMap(w => w.payload.map(r => r.video_id)), ['row-v3']);
+
+  // Passadas mais de 6 horas, ou na primeira importação, percorre o catálogo todo.
+  for (const last of [new Date(Date.now() - 7 * 3_600_000).toISOString(), null]) {
+    account.discovery_cursor = null; account.last_discovered_at = last;
+    await sync.syncAccount('account');
+    assert.equal(account.discovery_cursor, '7'); assert.equal(account.last_discovered_at, last);
+  }
+  // Uma vez por bloco de 6 horas, nunca duas.
+  let passes = 0, last = '2026-12-01T00:00:00Z';
+  for (let t = Date.parse(last); t < Date.parse('2026-12-02T00:00:00Z'); t += 600_000) {
+    if (sync.needsFullPass('account', last, t)) passes++;
+    last = new Date(t).toISOString();
+  }
+  assert.equal(passes, 4);
 });
 test('OAuth code is not decoded twice and absent permissions are not invented', async () => {
   global.fetch = async (_url, init) => {

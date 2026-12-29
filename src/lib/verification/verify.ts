@@ -16,45 +16,31 @@ type Admin = SupabaseClient<Database>
  */
 export const REASON_REJECTED = 'Verificação automática: a legenda não refere o streamer'
 
+type Account = { id: string; clipper_profile_id: string }
 type Board = { id: string; names: string[] }
 
-async function boardsFor(admin: Admin, accountId: string): Promise<Board[]> {
-  const { data: account, error } = await admin.from('social_accounts')
-    .select('clipper_profile_id').eq('id', accountId).maybeSingle()
+type BoardRow = { leaderboards: { id: string; name: string; slug: string
+  creators: { name: string; stream_connections: { channel_name: string }[] } | null } | null }
+
+async function boardsFor(admin: Admin, account: Account): Promise<Board[]> {
+  const { data, error } = await admin.from('leaderboard_participants')
+    .select('leaderboards(id,name,slug,creators(name,stream_connections(channel_name)))' as '*')
+    .eq('clipper_profile_id', account.clipper_profile_id).eq('status', 'active')
   if (error) throw error
-  if (!account) return []
 
-  const { data: participants, error: participantError } = await admin.from('leaderboard_participants')
-    .select('leaderboard_id').eq('clipper_profile_id', account.clipper_profile_id).eq('status', 'active')
-  if (participantError) throw participantError
-  const ids = [...new Set((participants ?? []).map(p => p.leaderboard_id))]
-  if (ids.length === 0) return []
-
-  const { data: boards, error: boardError } = await admin.from('leaderboards')
-    .select('id,name,slug,creator_id').in('id', ids)
-  if (boardError) throw boardError
-  const creatorIds = [...new Set((boards ?? []).map(b => b.creator_id))]
-  const [{ data: creators, error: creatorError }, { data: channels, error: channelError }] = await Promise.all([
-    admin.from('creators').select('id,name').in('id', creatorIds),
-    admin.from('stream_connections').select('creator_id,channel_name').in('creator_id', creatorIds),
-  ])
-  if (creatorError) throw creatorError
-  if (channelError) throw channelError
-
-  return (boards ?? []).map(board => ({
+  return ((data ?? []) as unknown as BoardRow[]).flatMap(({ leaderboards: board }) => board ? [{
     id: board.id,
     names: streamerNames([
-      board.name, board.slug,
-      creators?.find(c => c.id === board.creator_id)?.name,
-      ...(channels ?? []).filter(c => c.creator_id === board.creator_id).map(c => c.channel_name),
+      board.name, board.slug, board.creators?.name,
+      ...(board.creators?.stream_connections ?? []).map(c => c.channel_name),
     ]),
-  }))
+  }] : [])
 }
 
 /** Clips acabados de chegar: os que não referem o streamer na legenda não contam. */
-export async function verifyNewVideos(admin: Admin, accountId: string, videoIds: string[]): Promise<void> {
+export async function verifyNewVideos(admin: Admin, account: Account, videoIds: string[]): Promise<void> {
   if (videoIds.length === 0) return
-  const boards = await boardsFor(admin, accountId)
+  const boards = await boardsFor(admin, account)
   if (boards.length === 0) return
 
   const { data: videos, error } = await admin.from('videos').select('id,caption').in('id', videoIds)
@@ -75,26 +61,19 @@ export async function verifyNewVideos(admin: Admin, accountId: string, videoIds:
  * (o clipper editou-a depois de publicar). Nunca mexe nas exclusões feitas
  * à mão nem exclui clips que o streamer tenha voltado a incluir.
  */
-export async function reviewAutoExclusions(admin: Admin, accountId: string): Promise<void> {
-  const boards = await boardsFor(admin, accountId)
-  if (boards.length === 0) return
-
-  const { data: exclusions, error } = await admin.from('video_exclusions')
-    .select('id,leaderboard_id,video_id')
-    .in('leaderboard_id', boards.map(b => b.id)).eq('reason', REASON_REJECTED)
+export async function reviewAutoExclusions(admin: Admin, account: Account): Promise<void> {
+  const { data, error } = await admin.from('video_exclusions')
+    .select('id,leaderboard_id,videos!inner(caption)' as '*')
+    .eq('reason', REASON_REJECTED).eq('videos.social_account_id' as 'video_id', account.id)
     .order('created_at').limit(1000)
   if (error) throw error
-  if (!exclusions?.length) return
+  const exclusions = (data ?? []) as unknown as { id: string; leaderboard_id: string; videos: { caption: string | null } }[]
+  if (exclusions.length === 0) return
 
-  const { data: videos, error: videoError } = await admin.from('videos')
-    .select('id,caption').eq('social_account_id', accountId)
-    .in('id', [...new Set(exclusions.map(x => x.video_id))])
-  if (videoError) throw videoError
-  const captions = new Map((videos ?? []).map(v => [v.id, v.caption]))
-
+  const boards = await boardsFor(admin, account)
   const lift = exclusions.filter(exclusion => {
     const board = boards.find(b => b.id === exclusion.leaderboard_id)
-    return board && captions.has(exclusion.video_id) && mentionsStreamer(captions.get(exclusion.video_id), board.names)
+    return board && mentionsStreamer(exclusion.videos.caption, board.names)
   }).map(exclusion => exclusion.id)
   if (lift.length === 0) return
 
