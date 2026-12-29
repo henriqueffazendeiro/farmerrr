@@ -152,15 +152,22 @@ type VideoQuery = {
   participantId?: string
   includeExcluded?: boolean
   orderBy?: 'views' | 'date'
+  /** Só os clips publicados a partir deste instante (ISO), dentro do período. */
+  since?: string
 }
+
+/** Máximo de linhas que a base de dados devolve por pedido. */
+const PAGE_SIZE = 1000
 
 /** Vídeos que contam (ou contariam) para o leaderboard, no período dado. */
 export async function getVideos(
   leaderboard: Leaderboard,
-  { periodKey, limit = 24, participantId, includeExcluded = false, orderBy = 'views' }: VideoQuery,
+  { periodKey, limit = 24, participantId, includeExcluded = false, orderBy = 'views', since }: VideoQuery,
 ): Promise<VideoRow[]> {
   const supabase = await createClient()
-  const { from, to } = periodBounds(leaderboard, periodKey)
+  const bounds = periodBounds(leaderboard, periodKey)
+  const to = bounds.to
+  const from = since && Date.parse(since) > bounds.from.getTime() ? new Date(since) : bounds.from
 
   let participantQuery = supabase
     .from('leaderboard_participants')
@@ -195,7 +202,8 @@ export async function getVideos(
   const { data: exclusions } = await exclusionsPromise
   const excludedIds = new Set((exclusions ?? []).map((x) => x.video_id))
 
-  const { data: videos } = await supabase
+  const wanted = limit + (includeExcluded ? 0 : Math.min(excludedIds.size, 1000)) // margem para os excluídos que vamos filtrar
+  const loadPage = (start: number) => supabase
     .from('videos')
     .select('*')
     .in(
@@ -206,9 +214,16 @@ export async function getVideos(
     .gte('published_at', from.toISOString())
     .lt('published_at', to.toISOString())
     .order(orderBy === 'views' ? 'latest_views' : 'published_at', { ascending: false })
-    .limit(limit + (includeExcluded ? 0 : Math.min(excludedIds.size, 1000))) // margem para os excluídos que vamos filtrar
+    .order('id') // desempate fixo, para as páginas não repetirem nem saltarem clips
+    .range(start, Math.min(start + PAGE_SIZE, wanted) - 1)
+  const videos: NonNullable<Awaited<ReturnType<typeof loadPage>>['data']> = []
+  while (videos.length < wanted) {
+    const { data: page } = await loadPage(videos.length)
+    videos.push(...(page ?? []))
+    if (!page || page.length < PAGE_SIZE) break
+  }
 
-  if (!videos || videos.length === 0) return []
+  if (videos.length === 0) return []
 
   const participantByProfile = new Map(participants.map((p) => [p.clipper_profile_id, p.id]))
   const profileNameById = new Map((profiles ?? []).map((p) => [p.id, p.display_name]))

@@ -75,22 +75,26 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     return [period, { clippers: rows.filter(c => c.status === 'active'), totals: periodTotals }] as const
   }), getWeek(leaderboard).then(({ clippers, totals }) => [WEEK_PERIOD, { clippers, totals }] as const)]).then(entries => Object.fromEntries(entries))
   // Clips reais para o mural: os mais vistos de cada período (sem repetidos).
-  // O histórico vem mais completo (até 1000) para juntar a cada live os clips dela (ver liveDateFor).
-  const videosPromise = demo ? Promise.resolve({ wall: [], all: [] }) : Promise.all(periods.map(period =>
-    getVideos(leaderboard, { periodKey: period, limit: period === ALL_TIME ? 1000 : 60, orderBy: 'views' })))
+  // Para as lives vêm, à parte, todos os clips publicados desde a primeira live (ver liveDateFor): escolhidos por data e não
+  // por views, senão os clips acabados de publicar (ainda com poucas views) ficavam de fora da última live.
+  const livesPromise = demo || demoPage ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone)
+  const liveVideosPromise = demo ? Promise.resolve([]) : livesPromise.then(lives => demoPage || lives.length
+    ? getVideos(leaderboard, { periodKey: ALL_TIME, since: lives[0]?.startedAt, limit: 5000, orderBy: 'date' }) : [])
+  const videosPromise = demo ? Promise.resolve({ wall: [], all: [] }) : Promise.all([...periods.map(period =>
+    getVideos(leaderboard, { periodKey: period, limit: 60, orderBy: 'views' })), liveVideosPromise])
     .then(lists => {
       // Fica a versão do primeiro período (o mês): na demo, o mês inventado traz datas e hashtags próprias.
       const unique = new Map<string, typeof lists[number][number]>()
       for (const video of lists.flat()) if (!unique.has(video.id)) unique.set(video.id, video)
-      const all = [...unique.values()]
-      const wall = new Set(lists.flatMap(list => list.slice(0, 60)).map(video => video.id))
+      const all = [...unique.values()].sort((a, b) => b.latest_views - a.latest_views)
+      const wall = new Set(lists.slice(0, periods.length).flat().map(video => video.id))
       return { wall: all.filter(video => wall.has(video.id)), all }
     })
   // Membro: sem a taxa do farmerrr (muda o valor que cada lugar recebe).
   const memberPromise = demo || sandbox ? Promise.resolve(false) : creatorIsMember(leaderboard.creator_id)
   const [creator, datasets, rewards, storedLives, settingsContent, videos, member, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
     creatorPromise, datasetsPromise, getRewards(leaderboard),
-    demo || demoPage ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone),
+    livesPromise,
     settingsPromise, videosPromise, memberPromise, prizePromise, clipperPromise,
     demo ? Promise.resolve(null) : getCreatorPlatform(leaderboard.creator_id),
   ])
@@ -119,7 +123,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   // Demo: lives inventadas até ontem, já com a nota feita.
   const lives = (demoPage ? baseLives : withPerformance(baseLives, live => byLiveDate.get(live.date) ?? [])).map(live => {
     const tagged = byLiveDate.get(live.date) ?? []
-    return { ...live, clips: tagged.slice(0, 24), clipCount: tagged.length }
+    return { ...live, clips: tagged.slice(0, 60), clipCount: tagged.length }
   })
   // Clipper de volta de um levantamento: "enviado" abre o pop-up de parabéns; os outros avisos abrem as definições.
   const withdrawn = clipperData && premios === 'enviado'
