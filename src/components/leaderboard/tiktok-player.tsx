@@ -18,6 +18,26 @@ export function TikTokPlayer({ video, onClose, onPrevious, onNext, docked: dock 
   // Vídeos inventados da página de demonstração: não há TikTok para mostrar.
   const isDemo = /^(demo|ficticio)-/.test(video.provider_video_id ?? '')
   const externalUrl = isDemo ? null : video.url ?? (videoId ? `https://www.tiktok.com/@_/video/${videoId}` : null)
+  const frame = useRef<HTMLIFrameElement>(null)
+
+  // O leitor do TikTok arranca sem som. Abre-se sempre com um clique, por isso pedimos-lhe o som quando fica
+  // pronto e quando começa a tocar, uma vez por vídeo; se depois a pessoa o silenciar, fica silenciado.
+  useEffect(() => {
+    if (!videoId) return
+    let unmutedWhilePlaying = false
+    const unMute = () => frame.current?.contentWindow?.postMessage({ type: 'unMute', 'x-tiktok-player': true }, 'https://www.tiktok.com')
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== 'https://www.tiktok.com' || event.source !== frame.current?.contentWindow) return
+      let data: unknown = event.data
+      if (typeof data === 'string') try { data = JSON.parse(data) } catch { return }
+      if (!data || typeof data !== 'object') return
+      const { type, value } = data as { type?: unknown; value?: unknown }
+      if (type === 'onPlayerReady') unMute()
+      else if (type === 'onStateChange' && value === 1 && !unmutedWhilePlaying) { unmutedWhilePlaying = true; unMute() }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [videoId])
 
   useLayoutEffect(() => {
     if (docked) return
@@ -47,7 +67,7 @@ export function TikTokPlayer({ video, onClose, onPrevious, onNext, docked: dock 
   const content = <div className={styles.content}>
     <div className={styles.videoFrame}>
     {isDemo ? <div className={styles.demo}><strong>Isto é um demo</strong><span>Numa página real, o TikTok do clipper aparece aqui.</span></div>
-      : videoId ? <iframe key={videoId} className={styles.player}
+      : videoId ? <iframe ref={frame} key={videoId} className={styles.player}
       src={`https://www.tiktok.com/player/v1/${videoId}?autoplay=1&rel=0`}
       title={video.caption ?? 'Vídeo do TikTok'} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen />
       : <p className={styles.unavailable}>Não foi possível carregar este vídeo.</p>}
