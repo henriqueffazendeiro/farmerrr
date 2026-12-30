@@ -84,6 +84,13 @@ test('Each prize goes to whoever finished in that position; empty positions are 
   ]);
 });
 
+test('Months before January 2027 have no farmerrr fee', () => {
+  assert.equal(fees.feeFreePeriod('2026-12'), true);
+  assert.equal(fees.feeFreePeriod('2027-01'), false);
+  assert.equal(fees.feeFreePeriod('2027-12'), false);
+  assert.equal(fees.feeFreePeriod('all'), false);
+});
+
 test('Changing the prizes later does not change months that already closed', () => {
   const now = [{ position: 1, amount_cents: 20000 }];
   const old = [{ position: 1, amount_cents: 10000 }];

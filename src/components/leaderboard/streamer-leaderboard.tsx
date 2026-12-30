@@ -13,10 +13,10 @@ import type { DuePrize } from '@/lib/prizes/model'
 import { PrizeDeliveryDrawer, PrizeDueBanner } from '@/components/prizes/prize-due'
 import { PrizeHowItWorks } from '@/components/prizes/prize-how'
 import hero from '@/components/marketing/hero.module.css'
-import { automaticAllowed, feePercent, placeShare } from '@/lib/prizes/fees'
+import { automaticAllowed, feeFreePeriod, feePercent, placeShare } from '@/lib/prizes/fees'
 import type { Creator, Leaderboard, Reward } from '@/lib/db/types'
 import type { ClipperRow } from '@/lib/db/board'
-import { ALL_TIME, periodLabel, WEEK_PERIOD } from '@/lib/period'
+import { ALL_TIME, currentPeriodKey, periodLabel, WEEK_PERIOD } from '@/lib/period'
 import { compactNumber, fullNumber, money } from '@/lib/format'
 import { AutoRefresh } from './auto-refresh'
 import { AnimatedNumber } from './animated-number'
@@ -61,7 +61,7 @@ type Props = {
   lives?: Live[]
   /** Clips reais dos clippers, para o mural por baixo do Absolute Cinema. */
   clips?: LiveClip[]
-  /** O streamer é membro (sem a taxa do farmerrr): muda o valor que cada lugar recebe pelo site. */
+  /** Sem a taxa do farmerrr (o streamer é membro, ou o mês é grátis): muda o valor que cada lugar recebe pelo site. */
   member?: boolean
   /** Só para o dono: prémios do mês que acabou, por entregar. Ocupa o lugar do contador até serem pagos. */
   prizeDue?: DuePrize | null
@@ -645,7 +645,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           <h2 id="money-title" className={styles.rulesTitle}>Prémios</h2>
           {isOwner && <button type="button" className={styles.moneyHow} onClick={() => setPrizeHowOpen(true)} aria-haspopup="dialog"><Info size={14} strokeWidth={2} aria-hidden="true" />Como funciona</button>}
         </div>
-        {isOwner && prizeHowOpen && <SettingsDrawer title="Como funciona" closeLabel="Fechar" onClose={() => setPrizeHowOpen(false)}><PrizeHowItWorks /></SettingsDrawer>}
+        {isOwner && prizeHowOpen && <SettingsDrawer title="Como funciona" closeLabel="Fechar" onClose={() => setPrizeHowOpen(false)}><PrizeHowItWorks free={shownPrize ? feeFreePeriod(shownPrize.periodKey) : feeFreePeriod(currentPeriodKey(lb))} /></SettingsDrawer>}
         {/* Mês acabado e por entregar: "Finalizado", com os vencedores e os botões já ativos (Manual laranja, Automático branco). */}
         {isOwner && shownPrize && !shownPrize.processing && <>
           <h3 className={styles.moneyHeading}><HoloBadge>Finalizado · {shownPrize.periodName}</HoloBadge></h3>

@@ -25,6 +25,14 @@ export const PRIZE_FEES = {
   perWinnerCents: 210,
 } as const
 
+/** Primeiro mês com a taxa do farmerrr. Nos meses anteriores ninguém a paga, mesmo que os prémios só sejam entregues depois. */
+export const FEES_START = '2027-01'
+
+/** Mês sem a taxa do farmerrr (contam só os custos do Stripe, como para os membros)? `periodKey`: 'YYYY-MM'. */
+export function feeFreePeriod(periodKey: string) {
+  return /^\d{4}-\d{2}$/.test(periodKey) && periodKey < FEES_START
+}
+
 /** T: o valor que o farmerrr fica num prémio total de `poolCents`. */
 export function targetCents(poolCents: number) {
   const points = PRIZE_FEES.target

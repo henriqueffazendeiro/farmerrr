@@ -8,7 +8,7 @@ import { currentPeriodKey, periodLabel, periodTitle, ALL_TIME } from '@/lib/peri
 import type { Leaderboard, PrizePayment, PrizePayout } from '@/lib/db/types'
 import { money } from '@/lib/format'
 import { closedPeriods, prizeFees, rewardsForPeriod, splitPrizes, type DuePrize, type PeriodReward, type PrizeShare } from './model'
-import { percentLabel } from './fees'
+import { feeFreePeriod, percentLabel } from './fees'
 
 const appUrl = () => (publicEnv.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '')
 /** Pagar prémios só precisa da chave do Stripe (não dos preços da subscrição). */
@@ -93,7 +93,7 @@ async function prizeFor(board: Board, periodKey: string): Promise<DuePrize | nul
   const profileOf = new Map((profiles ?? []).map(p => [p.id, p]))
   const accountOf = new Map((accounts ?? []).map(a => [a.clipper_profile_id, a]))
   return { periodKey, periodName: periodKey === ALL_TIME ? 'A competição' : periodLabel(periodKey), processing,
-    fees: prizeFees(poolCents, split.map(share => share.amountCents), member),
+    fees: prizeFees(poolCents, split.map(share => share.amountCents), member || feeFreePeriod(periodKey)),
     amountCents: split.reduce((sum, share) => sum + share.amountCents, 0),
     winners: split.map(share => ({ position: share.position, amountCents: share.amountCents,
       name: profileOf.get(share.clipperProfileId)?.display_name ?? 'Clipper', username: accountOf.get(share.clipperProfileId)?.username ?? null,
@@ -102,7 +102,7 @@ async function prizeFor(board: Board, periodKey: string): Promise<DuePrize | nul
 }
 
 /**
- * Entrega direta de um membro (sem taxa): o streamer pagou diretamente a cada clipper. Fica registado como entregue
+ * Entrega direta sem taxa (membro, ou mês antes de FEES_START): o streamer pagou diretamente a cada clipper. Fica registado como entregue
  * (sem saque no site), para o retângulo desaparecer e os clippers verem o prémio como pago.
  * Quem não é membro paga primeiro a taxa (createPrizeCheckout com method 'manual').
  */
@@ -168,7 +168,8 @@ export async function createPrizeCheckout({ userId, email, board, periodKey, ret
   const { shares: split, poolCents } = await prizeSplit(board.id, periodKey)
   if (!split.length) throw new Error('Não há prémios para pagar neste período.')
   const prizes = split.reduce((sum, share) => sum + share.amountCents, 0)
-  const fees = prizeFees(poolCents, split.map(share => share.amountCents), await creatorIsMember(board.creator_id))
+  const fees = prizeFees(poolCents, split.map(share => share.amountCents),
+    feeFreePeriod(periodKey) || await creatorIsMember(board.creator_id))
   const manual = method === 'manual'
   if (manual && fees.manualFeeCents === 0) { await recordManualPayment(board, periodKey); return null }
   if (!manual && !fees.automatic) throw new Error('O pagamento pela plataforma precisa de um prémio total de 100 € e 10 € por lugar.')

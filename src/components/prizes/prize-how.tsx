@@ -16,7 +16,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * "Como funciona" da página Prémios: o automático, o manual e a taxa de cada um, com e sem adesão de membro.
  * As percentagens vêm das mesmas regras que o pagamento usa (lib/prizes/fees).
  */
-export function PrizeHowItWorks() {
+export function PrizeHowItWorks({ free = false }: { /** Mês sem a taxa do farmerrr. */ free?: boolean }) {
   return <div>
     <Section title="Automático">
       <p>O streamer paga os prémios no site e cada vencedor levanta o seu para o IBAN.</p>
@@ -30,6 +30,7 @@ export function PrizeHowItWorks() {
     </Section>
 
     <Section title="Taxa">
+      {free && <p className="text-fg">Este mês não há taxa do farmerrr para ninguém. No automático descontam-se só os custos do Stripe, como para os membros.</p>}
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-fg-subtle">
           <tr className="border-b border-line/60">
