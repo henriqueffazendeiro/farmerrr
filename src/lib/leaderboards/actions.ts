@@ -8,7 +8,7 @@ import { getMyCreator, getMyLeaderboard, getOwnedLeaderboard } from '@/lib/db/qu
 import { createAdminClient } from '@/lib/supabase/admin'
 import { slugify, validateSlug, slugProblemMessage } from '@/lib/slug'
 import { MAX_REWARD_POSITIONS, REWARD_POSITIONS } from './reward-positions'
-import { prizeProblem } from '@/lib/prizes/fees'
+import { newPagePrizeProblem, prizeProblem } from '@/lib/prizes/fees'
 import { duePrize } from '@/lib/prizes/payments'
 
 export type LeaderboardState = { error?: string; success?: boolean; slug?: string }
@@ -96,7 +96,7 @@ export async function createLeaderboardAction(
   const problem = validateSlug(parsed.data.slug)
   if (problem) return { error: slugProblemMessage(problem)! }
   // Prémio total mínimo de 100 € e 10 € por lugar pago.
-  const prizeError = prizeProblem(readRewards(formData).map(reward => reward.amountCents ?? 0))
+  const prizeError = newPagePrizeProblem(readRewards(formData).map(reward => reward.amountCents ?? 0))
   if (prizeError) return { error: prizeError }
 
   const startsAt = parsed.data.startsAt ?? new Date().toISOString()

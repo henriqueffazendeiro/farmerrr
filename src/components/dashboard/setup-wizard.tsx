@@ -11,7 +11,7 @@ import { normalizeStreamChannel } from '@/lib/streams/public-input'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { MAX_REWARD_POSITIONS } from '@/lib/leaderboards/reward-positions'
-import { prizeProblem } from '@/lib/prizes/fees'
+import { newPagePrizeProblem } from '@/lib/prizes/fees'
 import styles from './setup-wizard.module.css'
 
 type Step = 'rewards' | 'platform' | 'account'
@@ -24,7 +24,6 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
   const [platform, setPlatform] = useState<StreamPlatform | null>(initialPlatform ?? null)
   const [account, setAccount] = useState(initialChannel)
   const [rewardAmounts, setRewardAmounts] = useState(['', '', ''])
-  const [skipRewards, setSkipRewards] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [direction, setDirection] = useState(1)
@@ -44,10 +43,10 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
     if (pending) return
     setError('')
     if (step === 'rewards') {
-      // Prémio total mínimo de 100 € e 10 € por lugar pago (o servidor confirma outra vez).
-      const problem = prizeProblem(rewardAmounts.map(amount => Number(amount) > 0 ? Math.round(Number(amount) * 100) : 0))
+      // Obrigatório: prémio total mínimo de 100 € e 10 € por lugar pago (o servidor confirma outra vez).
+      const problem = newPagePrizeProblem(rewardAmounts.map(amount => Number(amount) > 0 ? Math.round(Number(amount) * 100) : 0))
       if (problem) { setError(problem); return }
-      setSkipRewards(false); return go('platform')
+      return go('platform')
     }
     if (step === 'platform') { if (platform) go('account'); return }
     if (step !== 'account' || !platform) return
@@ -57,7 +56,7 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
     try {
       const now = new Date()
       const result = await finishOnboarding({ period: 'monthly', platform, channel: account,
-        rewards: skipRewards ? [] : rewardAmounts.flatMap((amount, index) => amount.trim() && Number(amount) > 0
+        rewards: rewardAmounts.flatMap((amount, index) => amount.trim() && Number(amount) > 0
           ? [{ position: index + 1, amountCents: Math.round(Number(amount) * 100) }] : []),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         startsAt: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
@@ -75,7 +74,7 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
   }
   const titles: Record<Step, string> = { rewards: 'Quais são os prémios?', platform: 'Onde fazes as tuas lives?', account: 'Qual é a tua conta?' }
   const descriptions: Record<Step, string> = {
-    rewards: 'Define o valor para cada lugar. Podes deixar em branco e decidir mais tarde.',
+    rewards: 'Define o valor para cada lugar. O total tem de ser de pelo menos 100 €, com um mínimo de 10 € por lugar.',
     platform: 'Escolhe a plataforma que usas.', account: `Indica o teu canal ${platform ? streamLabels[platform] : ''}.` }
   return <section className={styles.wizard} aria-label="Criar a tua página">
     <div className={styles.progress} role="progressbar" aria-label="Progresso da configuração" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-valuetext={`Passo ${index + 1} de ${steps.length}`}>
@@ -132,7 +131,6 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
         <div className={styles.footer}>
           {index > 0 ? <button type="button" className={`${styles.back} press`} disabled={pending} onClick={() => go(steps[index - 1])}>Voltar</button> : <span />}
           <div className={styles.actions}>
-          {step === 'rewards' && <button type="button" className={`${styles.back} press`} onClick={() => { setSkipRewards(true); go('platform') }}>Saltar</button>}
           <Button type="submit" disabled={pending || (step === 'platform' && !platform) || (step === 'account' && !account.trim())}>
             {pending ? 'A preparar…' : step === 'account' ? 'Concluir' : 'Continuar'}
           </Button>

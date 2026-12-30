@@ -84,6 +84,17 @@ test('Each prize goes to whoever finished in that position; empty positions are 
   ]);
 });
 
+test('Changing the prizes later does not change months that already closed', () => {
+  const now = [{ position: 1, amount_cents: 20000 }];
+  const old = [{ position: 1, amount_cents: 10000 }];
+  const snapshots = [{ period_key: '2026-12', rewards: [] }, { period_key: '2026-10', rewards: old }];
+  assert.deepEqual(model.rewardsForPeriod(snapshots, now, '2026-09'), old);
+  assert.deepEqual(model.rewardsForPeriod(snapshots, now, '2026-11'), []);
+  assert.deepEqual(model.rewardsForPeriod(snapshots, now, '2026-12'), []);
+  assert.deepEqual(model.rewardsForPeriod(snapshots, now, '2027-01'), now);
+  assert.deepEqual(model.rewardsForPeriod([], now, '2026-12'), now);
+});
+
 test('Monthly boards can pay past months only; fixed boards only after they end', () => {
   const monthly = { period_mode: 'monthly', ends_at: null, status: 'active' };
   assert.deepEqual(model.closedPeriods(monthly, ['all', '2026-09', '2026-11', '2026-10', '2026-10'], '2026-11'), ['2026-10', '2026-09']);
@@ -111,7 +122,9 @@ test('A new page cannot be created with less than 100 € in prizes or less than
     '@/lib/leaderboards/reward-positions': { MAX_REWARD_POSITIONS: 20 }, '@/lib/prizes/fees': fees });
   const base = { period: 'monthly', startsAt: '2026-12-01T00:00:00Z', endsAt: null, timezone: 'Europe/Lisbon', platform: 'youtube', channel: '@teste' };
   const ok = rewards => onboardingSchema.safeParse({ ...base, rewards }).success;
-  assert.equal(ok([]), true);
+  // Sem prémios não se cria a página.
+  assert.equal(ok([]), false);
+  assert.equal(ok(undefined), false);
   assert.equal(ok([{ position: 1, amountCents: 10000 }]), true);
   assert.equal(ok([{ position: 1, amountCents: 5000 }, { position: 2, amountCents: 4000 }]), false);
   assert.equal(ok([{ position: 1, amountCents: 9500 }, { position: 2, amountCents: 500 }]), false);

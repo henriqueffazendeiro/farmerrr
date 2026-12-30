@@ -51,7 +51,7 @@ export async function getAdminOverview() {
     readAll((a, b) => db.from('subscriptions').select('profile_id,status,plan,current_period_end').order('id').range(a, b)),
     readAll((a, b) => db.from('prize_payments').select('id,leaderboard_id,prizes_cents,fee_cents,status,method').order('id').range(a, b)),
     readAll((a, b) => db.from('prize_payouts').select('payment_id,amount_cents,status,last_error').order('id').range(a, b)),
-    readAll((a, b) => db.from('stream_connections').select('creator_id,platform,channel_name,status').order('id').range(a, b)),
+    readAll((a, b) => db.from('stream_connections').select('id,creator_id,platform,channel_name,channel_url,status').order('id').range(a, b)),
     readAll((a, b) => db.from('courtesy_invites').select('code,used_at').order('code').range(a, b)),
     db.from('sync_jobs').select('id', { count: 'exact', head: true }).eq('status', 'error')
       .gte('created_at', new Date(Date.now() - 86_400_000).toISOString()),
@@ -76,6 +76,8 @@ export async function getAdminOverview() {
       id: board.id, name: board.name, slug: board.slug, createdAt: board.created_at,
       demo: DEMO_SLUGS.has(board.slug),
       owner: creator?.owner_id ? emailOf.get(creator.owner_id) ?? null : null,
+      channels: streams.filter((stream) => stream.creator_id === board.creator_id)
+        .map((stream) => ({ id: stream.id, platform: stream.platform, name: stream.channel_name, url: stream.channel_url })),
       clippers: participants.filter((row) => row.leaderboard_id === board.id && row.status === 'active').length,
       clips: sum(month, (entry) => entry.video_count),
       views: sum(month, (entry) => entry.total_views),

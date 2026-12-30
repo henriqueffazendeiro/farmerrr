@@ -207,6 +207,14 @@ export type Reward = {
   amount_hidden?: boolean
 }
 
+/** Prémios em vigor até ao mês `period_key`, guardados quando o streamer os altera depois de o mês fechar. */
+export type RewardSnapshot = {
+  leaderboard_id: string
+  period_key: string
+  rewards: { position: number; amount_cents: number | null }[]
+  created_at: string
+}
+
 export type LiveRating = {
   live_id: string
   voter_hash: string
@@ -320,6 +328,7 @@ export type Database = {
         'leaderboard_id' | 'participant_id' | 'period_key'
       >
       rewards: Table<Reward, 'leaderboard_id' | 'position'>
+      reward_snapshots: Table<RewardSnapshot, 'leaderboard_id' | 'period_key' | 'rewards'>
       subscriptions: Table<Subscription, 'profile_id'>
       clipper_payout_accounts: Table<ClipperPayoutAccount, 'clipper_profile_id' | 'stripe_account_id'>
       prize_payments: Table<PrizePayment, 'period_key' | 'prizes_cents' | 'fee_cents'>

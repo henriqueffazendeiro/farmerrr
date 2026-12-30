@@ -91,5 +91,10 @@ export function prizeProblem(prizesCents: number[]): string | null {
   return null
 }
 
+/** Ao criar a página é obrigatório haver prémio: a primeira competição já conta com ele. */
+export function newPagePrizeProblem(prizesCents: number[]): string | null {
+  return prizesCents.some(prize => prize > 0) ? prizeProblem(prizesCents) : 'Define pelo menos um prémio para continuar. O total mínimo é de 100 €.'
+}
+
 /** "12%", "5,2%". */
 export const percentLabel = (percent: number) => `${percent.toLocaleString('pt-PT', { maximumFractionDigits: 1 })}%`

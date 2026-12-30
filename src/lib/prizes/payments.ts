@@ -7,7 +7,7 @@ import { creatorIsMember, getSubscription, stripe } from '@/lib/billing/stripe'
 import { currentPeriodKey, periodLabel, periodTitle, ALL_TIME } from '@/lib/period'
 import type { Leaderboard, PrizePayment, PrizePayout } from '@/lib/db/types'
 import { money } from '@/lib/format'
-import { closedPeriods, prizeFees, splitPrizes, type DuePrize, type PrizeShare } from './model'
+import { closedPeriods, prizeFees, rewardsForPeriod, splitPrizes, type DuePrize, type PeriodReward, type PrizeShare } from './model'
 import { percentLabel } from './fees'
 
 const appUrl = () => (publicEnv.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '')
@@ -24,15 +24,28 @@ export async function payablePeriods(board: Board) {
   return closedPeriods(board, (data ?? []).map(row => row.period_key), currentPeriodKey(board))
 }
 
+/** Os prémios que estavam em vigor neste período (ver reward_snapshots): mudá-los depois não altera os meses fechados. */
+async function rewardsOf(leaderboardId: string, periodKey: string): Promise<PeriodReward[]> {
+  const db = createAdminClient()
+  // Por esta ordem: se os prémios mudarem entre as duas leituras, a cópia antiga nunca fica por ver.
+  const { data: current, error } = await db.from('rewards').select('position,amount_cents').eq('leaderboard_id', leaderboardId)
+  if (error) throw error
+  if (periodKey === ALL_TIME) return current ?? []
+  const { data: snapshots, error: snapshotsError } = await db.from('reward_snapshots').select('period_key,rewards')
+    .eq('leaderboard_id', leaderboardId)
+  // Sem a tabela (migração 0027 por aplicar), contam os prémios atuais.
+  if (snapshotsError && snapshotsError.code !== '42P01' && snapshotsError.code !== 'PGRST205') throw snapshotsError
+  return rewardsForPeriod(snapshots ?? [], current ?? [], periodKey)
+}
+
 /**
  * Quem ganha quanto neste período, pelo ranking final e pelos prémios definidos.
  * `poolCents`: o prémio total do mês (todos os lugares definidos), que fixa a percentagem da taxa.
  */
 export async function prizeSplit(leaderboardId: string, periodKey: string): Promise<{ shares: PrizeShare[]; poolCents: number }> {
   const db = createAdminClient()
-  const { data: rewards, error } = await db.from('rewards').select('position,amount_cents').eq('leaderboard_id', leaderboardId)
-  if (error) throw error
-  const paid = (rewards ?? []).filter(r => (r.amount_cents ?? 0) > 0)
+  const rewards = await rewardsOf(leaderboardId, periodKey)
+  const paid = rewards.filter(r => (r.amount_cents ?? 0) > 0)
   const poolCents = paid.reduce((sum, r) => sum + (r.amount_cents ?? 0), 0)
   const positions = paid.map(r => r.position)
   if (!positions.length) return { shares: [], poolCents }
@@ -46,7 +59,7 @@ export async function prizeSplit(leaderboardId: string, periodKey: string): Prom
     .select('id,clipper_profile_id').in('id', ids).eq('status', 'active')
   if (participantsError) throw participantsError
   const profileOf = new Map((participants ?? []).map(p => [p.id, p.clipper_profile_id]))
-  return { poolCents, shares: splitPrizes(rewards ?? [], (entries ?? []).filter(e => profileOf.has(e.participant_id))
+  return { poolCents, shares: splitPrizes(rewards, (entries ?? []).filter(e => profileOf.has(e.participant_id))
     .map(e => ({ rank: e.rank, participantId: e.participant_id, clipperProfileId: profileOf.get(e.participant_id)! }))) }
 }
 

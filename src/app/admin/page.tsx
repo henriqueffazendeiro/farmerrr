@@ -11,6 +11,7 @@ import { Stat, StatGrid } from '@/components/ui/stat'
 import { requireAdmin } from '@/lib/admin/access'
 import { getAdminOverview } from '@/lib/admin/data'
 import { compactNumber, fullNumber, money } from '@/lib/format'
+import { streamLabels } from '@/lib/streams/model'
 
 export const dynamic = 'force-dynamic'
 
@@ -66,7 +67,7 @@ export default async function AdminPage() {
             </StatGrid>
           </Card>
 
-          <Table title="Páginas" head={['Página', 'Conta', 'Clippers', 'Clips do mês', 'Views do mês', 'Criada']} empty="Ainda não há páginas.">
+          <Table title="Páginas" head={['Página', 'Conta', 'Canal', 'Clippers', 'Clips do mês', 'Views do mês', 'Criada']} empty="Ainda não há páginas.">
             {pages.map((page) => (
               <tr key={page.id}>
                 <Cell>
@@ -75,6 +76,14 @@ export default async function AdminPage() {
                   <div className="text-xs text-fg-subtle">/{page.slug}</div>
                 </Cell>
                 <Cell>{page.owner ?? 'Sem conta'}</Cell>
+                <Cell>
+                  {page.channels.length === 0 ? 'Nenhum' : page.channels.map((channel) => (
+                    <div key={channel.id}>
+                      <a href={channel.url} target="_blank" rel="noreferrer" className="font-medium text-fg hover:text-accent">{channel.name}</a>
+                      <div className="text-xs text-fg-subtle">{streamLabels[channel.platform]}</div>
+                    </div>
+                  ))}
+                </Cell>
                 <Cell number>{fullNumber(page.clippers)}</Cell>
                 <Cell number>{fullNumber(page.clips)}</Cell>
                 <Cell number>{fullNumber(page.views)}</Cell>

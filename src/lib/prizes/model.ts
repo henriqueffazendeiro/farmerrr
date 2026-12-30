@@ -22,6 +22,17 @@ export function prizeFees(poolCents: number, prizesCents: number[], member: bool
 
 export type PrizeShare = { position: number; amountCents: number; participantId: string; clipperProfileId: string }
 
+export type PeriodReward = { position: number; amount_cents: number | null }
+
+/**
+ * Prémios em vigor num mês: cada cópia vale até ao seu mês, por isso conta a primeira desse mês em diante.
+ * Sem nenhuma, os prémios não mudaram desde então e contam os atuais.
+ */
+export function rewardsForPeriod(snapshots: { period_key: string; rewards: PeriodReward[] }[], current: PeriodReward[], periodKey: string) {
+  const [snapshot] = snapshots.filter(row => row.period_key >= periodKey).sort((a, b) => a.period_key < b.period_key ? -1 : 1)
+  return snapshot ? snapshot.rewards : current
+}
+
 /**
  * Parte de cada clipper: o prémio de cada posição vai para quem acabou nessa posição.
  * Posições sem clipper (menos participantes do que prémios) ficam de fora e não são cobradas.
