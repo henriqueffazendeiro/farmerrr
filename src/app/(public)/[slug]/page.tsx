@@ -37,6 +37,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ...(isDemoLeaderboard(lb.id) ? { robots: { index: false, follow: false } } : {}) }
 }
 
+/** Totais somados dos vídeos, quando ainda não há ranking (a competição não começou). */
+function videoTotals(videos: Awaited<ReturnType<typeof getVideos>>) {
+  const total_views = videos.reduce((sum, video) => sum + video.latest_views, 0)
+  return { total_views, total_clips: videos.length, active_clippers: new Set(videos.map(video => video.participantId)).size,
+    total_likes: videos.reduce((sum, video) => sum + video.latest_likes, 0), avg_views: videos.length ? Math.round(total_views / videos.length) : 0 }
+}
+
 export default async function PublicLeaderboardPage({ params, searchParams }: Props) {
   const { slug } = await params
   const { periodo, criada, entrou, premios, valor, embed, visao } = await searchParams
@@ -71,10 +78,13 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
       .catch(error => { console.error('[prize due]', error instanceof Error ? error.message : error); return [null, null] as const }))
   // Carrega todos os períodos (mês atual, "de sempre" e esta semana) em paralelo,
   // para o cliente trocar de separador sem voltar ao servidor.
+  // Antes de a competição começar, o ranking está a zero mas os cartões de cima mostram o que a comunidade já publicou.
+  const openBoard = upcomingStart(leaderboard) ? { ...leaderboard, starts_at: new Date(0).toISOString() } : null
   const datasetsPromise = Promise.all([...periods.map(async period => {
-    const [rows, periodTotals] = await Promise.all([getClippers(leaderboard.id, period), getLeaderboardTotals(leaderboard.id, period)])
+    const [rows, periodTotals] = await Promise.all([getClippers(leaderboard.id, period),
+      openBoard && period !== ALL_TIME ? getVideos(openBoard, { periodKey: period, limit: 5000, orderBy: 'date' }).then(videoTotals) : getLeaderboardTotals(leaderboard.id, period)])
     return [period, { clippers: rows.filter(c => c.status === 'active'), totals: periodTotals }] as const
-  }), getWeek(leaderboard).then(({ clippers, totals }) => [WEEK_PERIOD, { clippers, totals }] as const)]).then(entries => Object.fromEntries(entries))
+  }), Promise.all([getWeek(leaderboard), openBoard ? getWeek(openBoard) : null]).then(([{ clippers, totals }, open]) => [WEEK_PERIOD, { clippers, totals: open?.totals ?? totals }] as const)]).then(entries => Object.fromEntries(entries))
   // Clips reais para o mural: os mais vistos de cada período (sem repetidos).
   // Para as lives vêm, à parte, todos os clips publicados desde a primeira live (ver liveDateFor): escolhidos por data e não
   // por views, senão os clips acabados de publicar (ainda com poucas views) ficavam de fora da última live.

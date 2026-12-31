@@ -357,8 +357,8 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   // Antes de a competição começar também não: só há prémios a partir do mês do início.
   const prizePeriod = !isWeek && !isHistory && !notStarted
   const startMonth = periodLabel(startPeriodKey(lb))
-  // Antes do início, os números do mês e da semana aparecem desfocados ("De sempre" mostra os clips que já existem).
-  const blurStats = notStarted && !isHistory
+  // Antes do início, o pódio e a tabela aparecem desfocados em todos os separadores; os cartões de cima não.
+  const blurStats = notStarted
   // As estatísticas são só por mês: nos separadores "Esta semana" e "De sempre" abrem no mês atual.
   const insightsPeriod = isWeek || periodKey === ALL_TIME ? currentPeriod : periodKey
   const activeTab = isWeek ? 'week' : isHistory ? 'history' : 'views'
@@ -366,7 +366,8 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const [shownTab, setShownTab] = useOptimistic(activeTab)
   // Desempate fixo (nome, depois id): com views iguais a ordem nunca muda sozinha entre atualizações.
   const tieBreak = (a: ClipperRow, b: ClipperRow) => a.displayName.localeCompare(b.displayName, 'pt') || a.participantId.localeCompare(b.participantId)
-  const rows = [...clippers].sort((a, b) => b.totalViews - a.totalViews || tieBreak(a, b))
+  // Desfocado, a ordem é alfabética: por views, dava para perceber os lugares.
+  const rows = [...clippers].sort((a, b) => blurStats ? tieBreak(a, b) : b.totalViews - a.totalViews || tieBreak(a, b))
   const podium = rows.slice(0, 3)
   const tableBody = useRankingFlip(`${periodKey}|${rows.map(row => row.participantId).join(',')}`)
   const rewardPool = rewards.filter(r => r.amount_cents != null).reduce((sum, r) => sum + (r.amount_cents ?? 0), 0)
@@ -541,7 +542,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
       <section className={summary.stats}>
         {statItems.map(stat => <div className={summary.stat} key={stat.label}>
           <span className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={20} /></span></span>
-          <strong>{blurStats ? <BlurredStat /> : <AnimatedNumber value={stat.value} compact={stat.compact} />}</strong><span>{stat.detail}</span>
+          <strong><AnimatedNumber value={stat.value} compact={stat.compact} /></strong><span>{stat.detail}</span>
         </div>)}
       </section>
       <section className={ranking.section}>
@@ -713,7 +714,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           {statItems.map(stat => {
               const content = <>
               <span className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={20} /></span></span>
-              <strong>{blurStats ? <BlurredStat /> : <AnimatedNumber value={stat.value} compact={stat.compact} />}</strong><span>{stat.detail}</span>
+              <strong><AnimatedNumber value={stat.value} compact={stat.compact} /></strong><span>{stat.detail}</span>
               </>
               // Só o streamer abre as estatísticas; para os outros os cartões continuam só informativos.
               return isOwner && !notStarted ? <button type="button" className={summary.stat} key={stat.label} onClick={() => setInsightsOpen(true)}
