@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { normalizeStreamChannel } from '@/lib/streams/public-input'
 import { readPublicChannel } from '@/lib/streams/public-provider'
 import { trackingRateKey } from '@/lib/auth/rate-key'
-import { onboardingSchema, type OnboardingInput } from './schema'
+import { onboardingSchema, startDateProblem, type OnboardingInput } from './schema'
 import { redeemInvite } from '@/lib/billing/invites'
 import { createOnboardingPage, existingPageSlug } from './create'
 
@@ -18,6 +18,8 @@ export async function finishOnboarding(input: OnboardingInput): Promise<Onboardi
   const parsed = onboardingSchema.safeParse(input)
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Confirma os dados.' }
   const values = parsed.data
+  const startProblem = startDateProblem(values.startsAt)
+  if (startProblem) return { error: startProblem }
   try {
     const url = normalizeStreamChannel(values.platform, values.channel)
     const { data: allowed, error: budgetError } = await createAdminClient().rpc('consume_public_tracking_attempt', { p_key: trackingRateKey(`onboarding:${user.id}`) })

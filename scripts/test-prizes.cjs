@@ -124,6 +124,34 @@ test('Automatic monthly competitions: the counter goes to the 1st of next month 
   assert.equal(period.currentPeriodEnd({ ...lb, status: 'ended' }), null);
 });
 
+test('A competition can start later: countdown to the start, and no prizes for earlier months', () => {
+  const now = Date.parse('2026-12-31T12:00:00Z');
+  const lb = { period_mode: 'monthly', timezone: 'Europe/Lisbon', status: 'active', starts_at: '2027-02-01T00:00:00.000Z' };
+  assert.equal(period.upcomingStart(lb, now), lb.starts_at);
+  assert.equal(period.upcomingStart(lb, Date.parse('2027-02-01T00:00:00Z')), null);
+  assert.equal(period.upcomingStart({ ...lb, status: 'ended' }, now), null);
+  assert.equal(period.startPeriodKey(lb), '2027-02');
+  // Meia-noite de 1 de julho em Lisboa ainda é 30 de junho em UTC.
+  assert.equal(period.startPeriodKey({ ...lb, starts_at: '2027-06-30T23:00:00Z' }), '2027-07');
+  const { startDateProblem } = load('src/lib/onboarding/schema.ts', {
+    '@/lib/leaderboards/reward-positions': { MAX_REWARD_POSITIONS: 20 }, '@/lib/prizes/fees': fees });
+  assert.equal(startDateProblem('2026-12-01T00:00:00Z', now), null);
+  assert.equal(startDateProblem('2027-01-01T00:00:00Z', now), null);
+  assert.ok(startDateProblem('2026-11-01T00:00:00Z', now));
+  assert.ok(startDateProblem('2027-03-01T00:00:00Z', now));
+});
+
+test('Channel accepts a name, with or without @, or a pasted link', () => {
+  const { normalizeStreamChannel: channel } = load('src/lib/streams/public-input.ts');
+  for (const input of ['teste', '@teste', 'https://www.youtube.com/@teste', 'youtube.com/@teste', 'https://youtube.com/@teste?si=abc', 'https://www.youtube.com/@teste/streams', '@https://www.youtube.com/@teste'])
+    assert.equal(channel('youtube', input), 'https://www.youtube.com/@teste', input);
+  for (const input of ['Teste', '@teste', 'twitch.tv/teste', 'https://m.twitch.tv/teste']) assert.equal(channel('twitch', input), 'https://www.twitch.tv/teste', input);
+  assert.equal(channel('kick', 'www.kick.com/teste'), 'https://kick.com/teste');
+  assert.throws(() => channel('twitch', 'kick.com/teste'));
+  assert.throws(() => channel('youtube', 'https://www.youtube.com/watch?v=abc'));
+  assert.equal(channel('kick', '@teste'), channel('kick', 'teste'));
+});
+
 test('A new page cannot be created with less than 100 € in prizes or less than 10 € per place', () => {
   const { onboardingSchema } = load('src/lib/onboarding/schema.ts', {
     '@/lib/leaderboards/reward-positions': { MAX_REWARD_POSITIONS: 20 }, '@/lib/prizes/fees': fees });

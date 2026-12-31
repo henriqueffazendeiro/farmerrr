@@ -16,11 +16,12 @@ import hero from '@/components/marketing/hero.module.css'
 import { automaticAllowed, feeFreePeriod, feePercent, placeShare } from '@/lib/prizes/fees'
 import type { Creator, Leaderboard, Reward } from '@/lib/db/types'
 import type { ClipperRow } from '@/lib/db/board'
-import { ALL_TIME, currentPeriodKey, periodLabel, WEEK_PERIOD } from '@/lib/period'
+import { ALL_TIME, currentPeriodKey, periodLabel, startPeriodKey, WEEK_PERIOD } from '@/lib/period'
 import { compactNumber, fullNumber, money } from '@/lib/format'
 import { AutoRefresh } from './auto-refresh'
 import { AnimatedNumber } from './animated-number'
 import { PrizeAmount } from './prize-amount'
+import { BlurredStat } from './blurred-stat'
 import { Laurel } from './laurel'
 import styles from './streamer-leaderboard.module.css'
 import summary from './competition-summary.module.css'
@@ -69,6 +70,8 @@ type Props = {
   prizeNext?: DuePrize | null
   /** Fim da corrida atual (fim do mês nas competições mensais). */
   clockTarget?: string | null
+  /** A competição ainda não começou: o contador conta até ao início. */
+  notStarted?: boolean
   /** Clipper que já participa nesta competição: as definições dele (no lugar do "Participar"). */
   clipperSettings?: ReactNode
   /** Abre as definições logo ao carregar (ex.: um aviso do levantamento para o clipper ler). */
@@ -217,7 +220,7 @@ function ClimbTable({ top, step }: { top: ClipperRow[]; step: number }) {
   </div>
 }
 
-function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => void }) {
+function CompetitionClock({ target, label, onEnd }: { target: string; label?: string; onEnd?: () => void }) {
   const [remaining, setRemaining] = useState<number | null>(null)
   const router = useRouter()
   const wasRunning = useRef(false)
@@ -240,6 +243,7 @@ function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => voi
   const seconds = Math.floor((remaining ?? 0) / 1000)
   const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
   return <div className={summary.countdown}>
+    {label && <p className={summary.timerLabel}>{label}</p>}
     {/* Em zero fica 00:00 por instantes, até chegar o contador seguinte (ou o "Entregar prémios"). */}
     <div className={summary.clock}>
       {['dias', 'horas', 'min', 'seg'].map((unit, i) => <div key={unit} className={summary.clockUnit}>
@@ -250,7 +254,7 @@ function CompetitionClock({ target, onEnd }: { target: string; onEnd?: () => voi
   </div>
 }
 
-export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, manualClips, paidContent, earningsContent, withdrawContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false, clipperParticipantId, verified = false }: Props) {
+export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, notStarted = false, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, manualClips, paidContent, earningsContent, withdrawContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false, clipperParticipantId, verified = false }: Props) {
   // ?embed=1 só vem na primeira visita; ao trocar de separador sai do endereço, por isso confirma-se também se está dentro de uma janela (iframe).
   const [embedded, setEmbedded] = useState(embeddedFromUrl)
   useLayoutEffect(() => { if (window.self !== window.top) setEmbedded(true) }, [])
@@ -350,7 +354,11 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const isHistory = periodKey === ALL_TIME && periods.length > 1
   const isWeek = periodKey === WEEK_PERIOD
   // Os prémios são do mês (ou da competição, se não for mensal): em "Esta semana" e "De sempre" não aparecem.
-  const prizePeriod = !isWeek && !isHistory
+  // Antes de a competição começar também não: só há prémios a partir do mês do início.
+  const prizePeriod = !isWeek && !isHistory && !notStarted
+  const startMonth = periodLabel(startPeriodKey(lb))
+  // Antes do início, os números do mês e da semana aparecem desfocados ("De sempre" mostra os clips que já existem).
+  const blurStats = notStarted && !isHistory
   // As estatísticas são só por mês: nos separadores "Esta semana" e "De sempre" abrem no mês atual.
   const insightsPeriod = isWeek || periodKey === ALL_TIME ? currentPeriod : periodKey
   const activeTab = isWeek ? 'week' : isHistory ? 'history' : 'views'
@@ -377,6 +385,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   // Fora do período dos prémios, o pódio mostra as views.
   const podiumHeadline = prizePeriod && (rewardPool > 0 || hiddenPool)
     ? <><PrizeAmount blur={lb.blur_rewards || hiddenPool}>{money(rewardPool, rewards.find(r => r.amount_cents != null)?.currency ?? 'EUR')}</PrizeAmount> em prémios</>
+    : blurStats ? `Começa em ${startMonth}`
     : `${compactNumber(podium.reduce((sum, row) => sum + row.totalViews, 0))} no pódio`
 
   const href = (period: string) => {
@@ -419,7 +428,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const prizedPlaces = rewards.filter(r => r.amount_cents != null || r.amount_hidden || r.label).sort((a, b) => a.position - b.position)
   const prizeCurrency = rewards.find(r => r.amount_cents != null)?.currency ?? 'EUR'
   // Clipper: o lugar dele no mês e o prémio desse lugar (para o topo do cartão Prémios).
-  const myIndex = clipperParticipantId ? monthRows.findIndex(row => row.participantId === clipperParticipantId) : -1
+  const myIndex = clipperParticipantId && !notStarted ? monthRows.findIndex(row => row.participantId === clipperParticipantId) : -1
   const myPosition = myIndex + 1
   const myReward = myIndex >= 0 ? prizedPlaces.find(r => r.position === myPosition) : undefined
   // "Como funciona", último quadrado: só o total em prémios que o streamer pôs este mês (escondido se ele os esconde).
@@ -494,7 +503,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
                     <Portrait src={row.avatarUrl} name={row.displayName} className={ranking.podiumPortrait} />
                   </span>
                   <strong>{row.displayName}</strong>
-                  <span className={ranking.podiumPill} title={prizeHint(reward)}>{prizePeriod ? <Gift size={10} /> : <TikTokPlay size={10} />}<PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prizeText ?? compactNumber(row.totalViews)}</PrizeAmount></span>
+                  <span className={ranking.podiumPill} title={prizeHint(reward)}>{prizePeriod ? <Gift size={10} /> : <TikTokPlay size={10} />}<PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prizeText ?? (blurStats ? <BlurredStat /> : compactNumber(row.totalViews))}</PrizeAmount></span>
                   <span className={ranking.podiumBlock}>
                     <PodiumSurface place={index + 1} />
                     <Laurel className={ranking.podiumWreath} />
@@ -528,11 +537,11 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
       </div>
     </header>
     <div className={styles.main}>
-      {clockFor && <section className={summary.timerSection}><CompetitionClock target={clockFor} /></section>}
+      {clockFor && <section className={summary.timerSection}><CompetitionClock target={clockFor} label={notStarted ? 'A competição começa em' : undefined} /></section>}
       <section className={summary.stats}>
         {statItems.map(stat => <div className={summary.stat} key={stat.label}>
           <span className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={20} /></span></span>
-          <strong><AnimatedNumber value={stat.value} compact={stat.compact} /></strong><span>{stat.detail}</span>
+          <strong>{blurStats ? <BlurredStat /> : <AnimatedNumber value={stat.value} compact={stat.compact} />}</strong><span>{stat.detail}</span>
         </div>)}
       </section>
       <section className={ranking.section}>
@@ -547,11 +556,11 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
             </div>
           </div>
           {podium.length > 0 && <div className={ranking.podiumRow}>
-            <div className={ranking.podiumStage}>{podiumColumns(false)}</div>
+            <div className={`${ranking.podiumStage} ${blurStats ? ranking.podiumBlurred : ''}`}>{podiumColumns(false)}</div>
             <div className={ranking.podiumHeadline}>
               <span className={ranking.howItWorks}>Como funciona</span>
               <strong>{podiumHeadline}</strong>
-              <span><Clock size={12} />{periodLabel(periodKey)}</span>
+              {!blurStats && <span><Clock size={12} />{periodLabel(periodKey)}</span>}
             </div>
           </div>}
         </div>
@@ -662,7 +671,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           {deliveryOpen && <PrizeDeliveryDrawer prize={shownPrize} leaderboardId={lb.id} returnTo={`/${lb.slug}?pagina=premios`} member={member} onClose={() => setDeliveryOpen(false)} />}
         </>}
         {!(isOwner && shownPrize && !shownPrize.processing && shownPrize.periodKey === currentPeriod) && <>
-        <h3 className={styles.moneyHeading}><HoloBadge>Em andamento · {periodLabel(currentPeriod)}</HoloBadge></h3>
+        <h3 className={styles.moneyHeading}><HoloBadge>{notStarted ? `Começa em ${startMonth}` : `Em andamento · ${periodLabel(currentPeriod)}`}</HoloBadge></h3>
         {/* O mesmo cartão para o dono e para os clippers: o total e quem está em cada lugar com prémio. Os botões são só do dono.
             Prémios escondidos pelo streamer: os clippers só veem o valor no fim do mês. */}
         <div className={styles.moneyCard}>
@@ -675,7 +684,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
                 <span className={styles.moneyPlace}>{myPosition > 0 ? `${myPosition}.º lugar` : 'Sem lugar'}</span>
               </div>}
             <ul className={styles.moneyList}>{prizedPlaces.map(reward => {
-              const holder = monthRows[reward.position - 1]
+              const holder = notStarted ? undefined : monthRows[reward.position - 1]
               const hidden = !isOwner && (lb.blur_rewards || reward.amount_hidden)
               return <li key={reward.position}><span>{reward.position}.º · {holder?.displayName ?? 'Lugar por ocupar'}</span>
                 <span>{hidden ? '—' : reward.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward.label ?? '—'}</span></li>
@@ -683,7 +692,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
             {/* As duas formas de entregar, ainda fechadas: só abrem quando o mês acabar (aí aparece a "Entrega de prémios"). */}
             {isOwner && <div className={styles.moneyActions}>
               {['Automático', 'Manual'].map(label => <button key={label} type="button" aria-disabled="true" className={styles.moneyAction}
-                onClick={() => showNotice('O mês ainda está em andamento: dá para entregar os prémios quando acabar.')}>{label}</button>)}
+                onClick={() => showNotice(notStarted ? `A competição só começa em ${startMonth}: dá para entregar os prémios quando esse mês acabar.` : 'O mês ainda está em andamento: dá para entregar os prémios quando acabar.')}>{label}</button>)}
             </div>}
           </>}
           {/* Clipper com prémios por levantar: o "Levantar" fica dentro do cartão, como os botões do streamer. */}
@@ -696,18 +705,18 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
         {isOwner && shownPrize ? <section className={summary.timerSection} aria-label="Entregar prémios">
           {/* Prémios por entregar: o quadrado abre a página Prémios (Finalizado, com os botões Automático e Manual). */}
           <PrizeDueBanner prize={shownPrize} leaderboardId={lb.id} returnTo={`/${lb.slug}`} member={member} onOpen={() => showView('money')} />
-        </section> : clockFor && <section className={summary.timerSection} aria-label="Fim da competição">
-          <CompetitionClock target={clockFor} onEnd={isOwner ? endClock : undefined} />
+        </section> : clockFor && <section className={summary.timerSection} aria-label={notStarted ? 'Início da competição' : 'Fim da competição'}>
+          <CompetitionClock target={clockFor} label={notStarted ? 'A competição começa em' : undefined} onEnd={isOwner && !notStarted ? endClock : undefined} />
         </section>}
 
         <section className={summary.stats} aria-label="Estatísticas da competição">
           {statItems.map(stat => {
               const content = <>
               <span className={summary.statLabel}><span className={summary.statLabelFull}>{stat.label}</span><span className={summary.statLabelShort}>{stat.shortLabel}</span><span className={summary.statIcon}><stat.icon size={20} /></span></span>
-              <strong><AnimatedNumber value={stat.value} compact={stat.compact} /></strong><span>{stat.detail}</span>
+              <strong>{blurStats ? <BlurredStat /> : <AnimatedNumber value={stat.value} compact={stat.compact} />}</strong><span>{stat.detail}</span>
               </>
               // Só o streamer abre as estatísticas; para os outros os cartões continuam só informativos.
-              return isOwner ? <button type="button" className={summary.stat} key={stat.label} onClick={() => setInsightsOpen(true)}
+              return isOwner && !notStarted ? <button type="button" className={summary.stat} key={stat.label} onClick={() => setInsightsOpen(true)}
                 onPointerEnter={() => { loadInsights(lb.slug, insightsPeriod).catch(() => {}) }} aria-haspopup="dialog" title="Ver estatísticas">{content}</button>
                 : <div className={summary.stat} key={stat.label}>{content}</div>
             })}
@@ -727,13 +736,14 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           </div>
 
           {podium.length > 0 && <div key={`podium-${periodKey}`} className={ranking.podiumRow} style={isPending ? { opacity: .55, transition: 'opacity 150ms' } : undefined} aria-label={isWeek ? 'Pódio da semana' : isHistory ? 'Pódio de sempre' : 'Pódio do mês'}>
-            <div className={ranking.podiumStage}>
-              {podiumColumns(true)}
+            {/* Antes do início ainda não há lugares: o pódio fica todo desfocado e sem cliques. */}
+            <div className={`${ranking.podiumStage} ${blurStats ? ranking.podiumBlurred : ''}`} inert={blurStats} aria-hidden={blurStats || undefined}>
+              {podiumColumns(!blurStats)}
             </div>
             <div className={ranking.podiumHeadline}>
               <button className={ranking.howItWorks} onClick={() => showView('rules')}>Como funciona</button>
               <strong>{podiumHeadline}</strong>
-              <span><Clock size={12} />{periodLabel(periodKey)}</span>
+              {!blurStats && <span><Clock size={12} />{periodLabel(periodKey)}</span>}
             </div>
           </div>}
 
@@ -750,13 +760,14 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
                 const reward = prizePeriod ? rewards.find(r => r.position === position) : undefined
                 const prize = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label
                 return <tr key={row.participantId} data-id={row.participantId} className={ranking.clipperRow} onClick={() => setSelectedClipper(row)} onPointerEnter={prefetchClipper(row)} onFocus={prefetchClipper(row)}>
-                  <td><span className={`${ranking.position} ${position <= 3 ? ranking[`rank${position}`] : ''}`}>{position <= 3 && <Laurel className={ranking.positionWreath} />}<span className={ranking.positionNumber}>{position}</span></span></td>
+                  <td>{blurStats ? <span className={`${ranking.position} ${ranking.positionBlurred}`} role="img" aria-label="Lugar por definir" />
+                    : <span className={`${ranking.position} ${position <= 3 ? ranking[`rank${position}`] : ''}`}>{position <= 3 && <Laurel className={ranking.positionWreath} />}<span className={ranking.positionNumber}>{position}</span></span>}</td>
                   <td><button type="button" className={ranking.clipperCell} aria-haspopup="dialog" title={`Ver perfil de ${row.displayName}`}><Portrait src={row.avatarUrl} name={row.displayName} /><strong>{row.displayName}</strong></button></td>
-                  <td className={ranking.viewsCell}>{compactNumber(row.totalViews)}</td>
-                  <td className={ranking.viewsCell}>{compactNumber(row.avgViews)}</td>
-                  <td className={ranking.viewsCell}>{compactNumber(row.totalLikes)}</td>
-                  <td className={ranking.viewsCell}>{row.followerCount == null ? '—' : compactNumber(row.followerCount)}</td>
-                  <td className={ranking.viewsCell}>{fullNumber(row.videoCount)}</td>
+                  <td className={ranking.viewsCell}>{blurStats ? <BlurredStat /> : compactNumber(row.totalViews)}</td>
+                  <td className={ranking.viewsCell}>{blurStats ? <BlurredStat /> : compactNumber(row.avgViews)}</td>
+                  <td className={ranking.viewsCell}>{blurStats ? <BlurredStat /> : compactNumber(row.totalLikes)}</td>
+                  <td className={ranking.viewsCell}>{blurStats ? <BlurredStat /> : row.followerCount == null ? '—' : compactNumber(row.followerCount)}</td>
+                  <td className={ranking.viewsCell}>{blurStats ? <BlurredStat text="00" /> : fullNumber(row.videoCount)}</td>
                   <td className={ranking.prizeCell} title={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null) ? undefined : prizeHint(reward) ?? prize ?? undefined}><PrizeAmount blur={reward?.amount_hidden || (lb.blur_rewards && reward?.amount_cents != null)}>{prize ?? '—'}</PrizeAmount></td>
                 </tr>
               })}</tbody>

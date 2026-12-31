@@ -24,4 +24,16 @@ export const onboardingSchema = z.object({
     }),
 })
 
+const DAY = 86_400_000
+/**
+ * A competição começa no dia 1 do mês atual ou do seguinte. A folga cobre fusos horários e quem deixa o
+ * assistente aberto na passagem do mês. Fora do schema para só valer ao criar a página.
+ */
+export function startDateProblem(startsAt: string, now = Date.now()): string | null {
+  const start = Date.parse(startsAt)
+  if (start < now - 33 * DAY) return 'Escolhe um mês de início a partir do atual.'
+  if (start > now + 33 * DAY) return 'A competição só pode começar este mês ou no próximo.'
+  return null
+}
+
 export type OnboardingInput = z.infer<typeof onboardingSchema>

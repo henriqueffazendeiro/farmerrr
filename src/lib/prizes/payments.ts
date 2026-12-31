@@ -4,7 +4,7 @@ import { revalidateTag } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { publicEnv } from '@/lib/config/env'
 import { creatorIsMember, getSubscription, stripe } from '@/lib/billing/stripe'
-import { currentPeriodKey, periodLabel, periodTitle, ALL_TIME } from '@/lib/period'
+import { currentPeriodKey, periodLabel, periodTitle, startPeriodKey, upcomingStart, ALL_TIME } from '@/lib/period'
 import type { Leaderboard, PrizePayment, PrizePayout } from '@/lib/db/types'
 import { money } from '@/lib/format'
 import { closedPeriods, prizeFees, rewardsForPeriod, splitPrizes, type DuePrize, type PeriodReward, type PrizeShare } from './model'
@@ -15,13 +15,15 @@ const appUrl = () => (publicEnv.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').
 export const prizesConfigured = () => Boolean(process.env.STRIPE_SECRET_KEY?.trim())
 export const prizeTitle = (periodKey: string) => periodKey === ALL_TIME ? 'Prémios da competição' : `Prémios de ${periodTitle(periodKey).replace('Corrida de ', '')}`
 
-type Board = Pick<Leaderboard, 'id' | 'name' | 'creator_id' | 'period_mode' | 'timezone' | 'ends_at' | 'status'>
+type Board = Pick<Leaderboard, 'id' | 'name' | 'creator_id' | 'period_mode' | 'timezone' | 'starts_at' | 'ends_at' | 'status'>
 
 /** Períodos fechados deste leaderboard (mais recente primeiro). */
 export async function payablePeriods(board: Board) {
   const { data, error } = await createAdminClient().from('leaderboard_entries').select('period_key').eq('leaderboard_id', board.id)
   if (error) throw error
-  return closedPeriods(board, (data ?? []).map(row => row.period_key), currentPeriodKey(board))
+  // Quem entra antes de a competição começar já tem linhas (a zero) nesse mês: não há prémios a pagar por ele.
+  const start = startPeriodKey(board)
+  return closedPeriods(board, (data ?? []).map(row => row.period_key).filter(key => key >= start), currentPeriodKey(board))
 }
 
 /** Os prémios que estavam em vigor neste período (ver reward_snapshots): mudá-los depois não altera os meses fechados. */
@@ -75,7 +77,7 @@ export async function duePrize(board: Board): Promise<DuePrize | null> {
  * quando o contador chega a zero, sem esperar pelo servidor; depois o refresh traz os valores finais.
  */
 export async function upcomingPrize(board: Board): Promise<DuePrize | null> {
-  if (!prizesConfigured()) return null
+  if (!prizesConfigured() || upcomingStart(board)) return null
   return prizeFor(board, currentPeriodKey(board))
 }
 

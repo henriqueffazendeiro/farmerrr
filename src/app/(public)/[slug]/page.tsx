@@ -5,7 +5,7 @@ import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, 
 import { PREVIEW_MEMBER_SLUGS, SANDBOX_MANUAL_CLIPS, SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { liveDateFor, type LiveClip } from '@/components/lives/live-clips'
 import { withPerformance } from '@/components/lives/scale'
-import { ALL_TIME, availablePeriods, currentPeriodEnd, currentPeriodKey, WEEK_PERIOD } from '@/lib/period'
+import { ALL_TIME, availablePeriods, currentPeriodEnd, currentPeriodKey, upcomingStart, WEEK_PERIOD } from '@/lib/period'
 import { getCreatorLives, getCreatorPlatform } from '@/lib/streams/data'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { SettingsContent } from '@/components/dashboard/settings-content'
@@ -150,7 +150,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   </div> : undefined
   const showPrizeReady = !banned && availableCents > 0 && !premios && entrou !== '1'
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member || feeFreePeriod(currentPeriodKey(leaderboard))}
-    isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={currentPeriodEnd(leaderboard)}
+    isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={upcomingStart(leaderboard) ?? currentPeriodEnd(leaderboard)} notStarted={upcomingStart(leaderboard) != null}
     clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} showPrizes={false} showSignOut={false} /> : undefined}
     embedded={embed === '1'} signedIn={signedIn} verified={member || sandbox || PREVIEW_MEMBER_SLUGS.includes(leaderboard.slug)} clipperParticipantId={clipperData?.participantId}
     paidContent={isOwner ? <StreamerPaidView months={paidMonths} /> : undefined}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2 } from 'lucide-react'
@@ -9,18 +9,22 @@ import { finishOnboarding } from '@/lib/onboarding/actions'
 import { streamLabels, streamPlatforms, type StreamPlatform } from '@/lib/streams/model'
 import { normalizeStreamChannel } from '@/lib/streams/public-input'
 import { Button } from '@/components/ui/button'
-import { Field } from '@/components/ui/field'
 import { MAX_REWARD_POSITIONS } from '@/lib/leaderboards/reward-positions'
 import { newPagePrizeProblem } from '@/lib/prizes/fees'
 import styles from './setup-wizard.module.css'
 
-type Step = 'rewards' | 'platform' | 'account'
+type Step = 'start' | 'rewards' | 'platform' | 'account'
 const DRAFT_KEY = 'onboarding-draft'
+const monthName = (date: Date) => { const name = new Intl.DateTimeFormat('pt-PT', { month: 'long' }).format(date); return name.charAt(0).toUpperCase() + name.slice(1) }
 type Props = { initialPlatform?: StreamPlatform; initialChannel?: string; previewSlug?: string }
 
 export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug }: Props) {
   const router = useRouter()
-  const [step, setStep] = useState<Step>('rewards')
+  const [step, setStep] = useState<Step>('start')
+  // Os meses dependem do relógio de quem vê a página: só se calculam no browser. O atual e o seguinte, sempre no dia 1.
+  const [months, setMonths] = useState<Date[]>([])
+  useEffect(() => { const now = new Date(); setMonths(Array.from({ length: 2 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1))) }, [])
+  const [startDate, setStartDate] = useState<Date | null>(null)
   const [platform, setPlatform] = useState<StreamPlatform | null>(initialPlatform ?? null)
   const [account, setAccount] = useState(initialChannel)
   const [rewardAmounts, setRewardAmounts] = useState(['', '', ''])
@@ -29,8 +33,8 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
   const [direction, setDirection] = useState(1)
   const heading = useRef<HTMLHeadingElement>(null)
   const reduced = useReducedMotion()
-  // A competição é sempre mensal e automática (do dia 1 ao último dia de cada mês): não há passo de datas.
-  const steps: Step[] = ['rewards', 'platform', 'account']
+  // A competição é sempre mensal e automática (do dia 1 ao último dia de cada mês): só se escolhe o mês em que começa.
+  const steps: Step[] = ['start', 'rewards', 'platform', 'account']
   const index = steps.indexOf(step)
   const progress = ((index + 1) / steps.length) * 100
   function go(next: Step) {
@@ -42,6 +46,10 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
     event.preventDefault()
     if (pending) return
     setError('')
+    if (step === 'start') {
+      if (startDate) go('rewards')
+      return
+    }
     if (step === 'rewards') {
       // Obrigatório: prémio total mínimo de 100 € e 10 € por lugar pago (o servidor confirma outra vez).
       const problem = newPagePrizeProblem(rewardAmounts.map(amount => Number(amount) > 0 ? Math.round(Number(amount) * 100) : 0))
@@ -49,17 +57,16 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
       return go('platform')
     }
     if (step === 'platform') { if (platform) go('account'); return }
-    if (step !== 'account' || !platform) return
+    if (step !== 'account' || !platform || !startDate) return
     try { normalizeStreamChannel(platform, account) } catch (e) { setError(e instanceof Error ? e.message : 'Confirma a conta.'); return }
     if (previewSlug) { router.push('/preview/onboarding/pronta'); return }
     setPending(true)
     try {
-      const now = new Date()
       const result = await finishOnboarding({ period: 'monthly', platform, channel: account,
         rewards: rewardAmounts.flatMap((amount, index) => amount.trim() && Number(amount) > 0
           ? [{ position: index + 1, amountCents: Math.round(Number(amount) * 100) }] : []),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        startsAt: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
+        startsAt: startDate.toISOString(),
         endsAt: null,
       })
       if (!result.slug) { setError(result.error ?? 'Não foi possível criar a página.'); return }
@@ -72,10 +79,11 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
     } catch { setError('Não foi possível concluir. Tenta novamente.') }
     finally { setPending(false) }
   }
-  const titles: Record<Step, string> = { rewards: 'Quais são os prémios?', platform: 'Onde fazes as tuas lives?', account: 'Qual é a tua conta?' }
+  const titles: Record<Step, string> = { start: 'Quando queres começar?', rewards: 'Quais são os prémios?', platform: 'Onde fazes as tuas lives?', account: 'Qual é a tua conta?' }
   const descriptions: Record<Step, string> = {
+    start: 'A tua página fica logo a funcionar, mas a competição só começa no mês que escolheres.',
     rewards: 'Define o valor para cada lugar. O total tem de ser de pelo menos 100 €, com um mínimo de 10 € por lugar.',
-    platform: 'Escolhe a plataforma que usas.', account: `Indica o teu canal ${platform ? streamLabels[platform] : ''}.` }
+    platform: 'Escolhe a plataforma que usas.', account: `Escreve o nome do teu canal ${platform ? streamLabels[platform] : ''} ou cola o link.` }
   return <section className={styles.wizard} aria-label="Criar a tua página">
     <div className={styles.progress} role="progressbar" aria-label="Progresso da configuração" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-valuetext={`Passo ${index + 1} de ${steps.length}`}>
       {steps.map((item, segmentIndex) => <div key={item} className={styles.track}>
@@ -90,6 +98,12 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
       <form onSubmit={next} className={styles.form}>
         <div className={styles.fields}>
         <motion.div key={`options-${step}`} initial={reduced ? false : { opacity: 0, x: direction * 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: reduced ? 0 : 0.45, delay: reduced ? 0 : 0.06, ease: [0.22, 1, 0.36, 1] }}>
+        {step === 'start' && <div className={styles.months} role="group" aria-label="Mês de início da competição">
+          {months.map(month => <button key={month.getTime()} type="button" className={styles.month}
+            aria-pressed={startDate?.getTime() === month.getTime()} onClick={() => setStartDate(month)}>
+            <strong>{monthName(month)}</strong><small>{month.getFullYear()}</small>
+          </button>)}
+        </div>}
         {step === 'rewards' && <div className={styles.rewardPanel}>
           <div className={styles.rewards} role="group" aria-label="Prémios da competição">
           {rewardAmounts.map((amount, index) => <div key={index} className={`${styles.reward} grid grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-3`}>
@@ -122,16 +136,19 @@ export function SetupWizard({ initialPlatform, initialChannel = '', previewSlug 
             <Image src={`/platforms/${value}.svg`} width={24} height={24} alt="" className="invert" /><span><strong>{streamLabels[value]}</strong></span>
           </button>)}
         </div>}
-        {step === 'account' && <Field className={styles.accountField} label={platform === 'youtube' ? '@canal ou ID do canal' : 'Username ou URL da conta'} name="channel" value={account}
-          onChange={event => setAccount(event.target.value)} placeholder={platform === 'youtube' ? '@canal ou ID do canal' : 'Username ou URL da conta'}
-          autoComplete="off" autoCapitalize="none" spellCheck={false} required maxLength={200} disabled={pending} />}
+        {step === 'account' && <label className={styles.account}>
+          {/* Com ou sem @, ou com o link: vai dar ao mesmo canal (normalizeStreamChannel). */}
+          <input name="channel" type="text" value={account} aria-label="Nome do canal ou link"
+            onChange={event => { setError(''); setAccount(event.target.value) }} placeholder="Nome do canal ou link"
+            autoComplete="off" autoCapitalize="none" spellCheck={false} required maxLength={200} disabled={pending} />
+        </label>}
         {error && <p role="alert" className={styles.error}>{error}</p>}
         </motion.div>
         </div>
         <div className={styles.footer}>
           {index > 0 ? <button type="button" className={`${styles.back} press`} disabled={pending} onClick={() => go(steps[index - 1])}>Voltar</button> : <span />}
           <div className={styles.actions}>
-          <Button type="submit" disabled={pending || (step === 'platform' && !platform) || (step === 'account' && !account.trim())}>
+          <Button type="submit" disabled={pending || (step === 'start' && !startDate) || (step === 'platform' && !platform) || (step === 'account' && !account.trim())}>
             {pending ? 'A preparar…' : step === 'account' ? 'Concluir' : 'Continuar'}
           </Button>
           </div>

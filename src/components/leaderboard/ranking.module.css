@@ -125,3 +125,7 @@
 .climbTable .table th:nth-child(3) { width: 96px; }
 .climbTable .table th { white-space: nowrap; }
 .climbTable .table td { height: 57px; padding-top: 8px; padding-bottom: 8px; }
+
+/* Competição por começar: ainda não há lugares. */
+.podiumBlurred { filter: blur(12px); user-select: none; }
+.positionBlurred { border: 0; background: #52525b; filter: blur(7px); opacity: .6; transform: scale(.7); }

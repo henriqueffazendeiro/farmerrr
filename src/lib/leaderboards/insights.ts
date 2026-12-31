@@ -60,6 +60,8 @@ export async function loadCompetitionInsights(slug: string, periodKey: string): 
       const [year, month] = key.split('-').map(Number)
       key = month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`
     }
+    // Competição que só começa num mês seguinte: mostra o mês atual, a zeros.
+    if (!periods.length) periods.push(current)
   }
   if (!periods.includes(periodKey)) return null
   const unit = periodKey === ALL_TIME ? 'month' : 'day'
@@ -90,6 +92,7 @@ export async function loadCompetitionInsights(slug: string, periodKey: string): 
       const key = dayKey(new Date(Math.min(at, end.getTime())), tz)
       if (!keys.includes(key)) keys.push(key)
     }
+    if (!keys.length) keys.push(dayKey(new Date(), tz))
   } else {
     // "De sempre" conta todos os clips dos clippers (como a tabela), por isso o eixo começa no mais antigo.
     let key = [lb.starts_at, ...counted.map(video => video.published_at)].map(value => dayKey(new Date(value), tz).slice(0, 7)).sort()[0]

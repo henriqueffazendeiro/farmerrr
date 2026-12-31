@@ -15,13 +15,28 @@ type PeriodSource = { period_mode: PeriodMode; timezone: string }
  * o do servidor.
  */
 export function currentPeriodKey(lb: PeriodSource): string {
+  return periodKeyAt(lb, new Date())
+}
+
+/** O período em que a competição começa: antes dele não há ranking nem prémios. */
+export function startPeriodKey(lb: PeriodSource & { starts_at: string }): string {
+  return periodKeyAt(lb, new Date(lb.starts_at))
+}
+
+/** O início, se a competição ainda não começou (null se já está a decorrer ou se acabou). */
+export function upcomingStart(lb: { starts_at: string; status?: string }, now = Date.now()): string | null {
+  if (lb.status && lb.status !== 'active') return null
+  return new Date(lb.starts_at).getTime() > now ? lb.starts_at : null
+}
+
+function periodKeyAt(lb: PeriodSource, at: Date): string {
   if (lb.period_mode !== 'monthly') return ALL_TIME
 
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: lb.timezone || 'Europe/Lisbon',
     year: 'numeric',
     month: '2-digit',
-  }).formatToParts(new Date())
+  }).formatToParts(at)
 
   const year = parts.find((p) => p.type === 'year')?.value ?? '1970'
   const month = parts.find((p) => p.type === 'month')?.value ?? '01'
