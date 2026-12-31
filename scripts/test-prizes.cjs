@@ -141,6 +141,18 @@ test('A competition can start later: countdown to the start, and no prizes for e
   assert.ok(startDateProblem('2027-03-01T00:00:00Z', now));
 });
 
+test('A live has a score with votes or clips; only without both it has none', () => {
+  const { withPerformance, scoreOf, hasScore } = load('src/components/lives/scale.ts', { './live-clips': { demoClipsForLive: () => [] } });
+  const live = (date, count = 0, average = 0) => ({ date, title: '', average, count, open: true, thumbnail: null, vod: null });
+  const clip = views => ({ views, likes: 1, comments: 0, shares: 0 });
+  const clips = { a: [], b: [clip(100)], c: [clip(5000), clip(900)], d: [] };
+  const [none, few, many, voted] = withPerformance([live('a'), live('b'), live('c'), live('d', 1, 9)], item => clips[item.date]);
+  assert.equal(hasScore(none), false); assert.equal(scoreOf(none), 0);
+  assert.equal(hasScore(voted), true); assert.ok(scoreOf(voted) >= 1);
+  assert.equal(hasScore(few), true); assert.ok(scoreOf(many) > scoreOf(few));
+  assert.equal(hasScore(withPerformance([live('a')], () => [])[0]), false);
+});
+
 test('Channel accepts a name, with or without @, or a pasted link', () => {
   const { normalizeStreamChannel: channel } = load('src/lib/streams/public-input.ts');
   for (const input of ['teste', '@teste', 'https://www.youtube.com/@teste', 'youtube.com/@teste', 'https://youtube.com/@teste?si=abc', 'https://www.youtube.com/@teste/streams', '@https://www.youtube.com/@teste'])

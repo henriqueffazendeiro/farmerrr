@@ -5,7 +5,7 @@ import { Geist } from 'next/font/google'
 import Image from 'next/image'
 import { Check, ChevronLeft, ChevronRight, Copy, Film } from 'lucide-react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { dateOf, dayAt, demoLives, formatCount, formatScore, scaleFor, scoreOf, withVote, type Live } from './scale'
+import { dateOf, dayAt, demoLives, formatCount, formatScore, hasScore, scaleFor, scoreOf, withVote, type Live } from './scale'
 import styles from './lives.module.css'
 import { LiveClips } from './LiveClips'
 import { liveTagFor, type LiveClip } from './live-clips'
@@ -38,7 +38,7 @@ function Star() {
 function Thumbnail({ live, small = false }: { live: Live; small?: boolean }) {
   return <div className={small ? styles.tipThumb : styles.thumb}>
     {live.thumbnail && <Image src={live.thumbnail} alt="" fill unoptimized sizes={small ? '72px' : '(max-width: 860px) 90vw, 340px'} />}
-    {small ? <span className={styles.tipBadge} style={live.count ? { background: scaleFor(scoreOf(live)).bg, color: scaleFor(scoreOf(live)).fg } : undefined}>{live.count ? formatScore(scoreOf(live)) : '—'}</span> : <span className={styles.badge}>{live.isLive ? 'EM DIRETO' : live.platform ? 'LIVE' : 'VOD'}</span>}
+    {small ? <span className={styles.tipBadge} style={hasScore(live) ? { background: scaleFor(scoreOf(live)).bg, color: scaleFor(scoreOf(live)).fg } : undefined}>{hasScore(live) ? formatScore(scoreOf(live)) : '—'}</span> : <span className={styles.badge}>{live.isLive ? 'EM DIRETO' : live.platform ? 'LIVE' : 'VOD'}</span>}
   </div>
 }
 
@@ -109,7 +109,7 @@ function GridTooltip({ tooltip }: { tooltip: Tooltip | null }) {
   return <div ref={ref} className={`${styles.tip} ${tooltip ? styles.tipOn : ''}`} aria-hidden="true">
     {tooltip && <div className={styles.tipRow}><div className={styles.tipPreview}>
       <Thumbnail live={tooltip.live} small />
-      <span className={styles.tipLevel}>{tooltip.live.count ? scaleFor(scoreOf(tooltip.live)).label : 'Sem avaliações'}</span>
+      <span className={styles.tipLevel}>{hasScore(tooltip.live) ? scaleFor(scoreOf(tooltip.live)).label : 'Sem avaliações'}</span>
     </div><div>
       <div className={styles.tipTitle}>{tooltip.live.title}</div>
       <div className={styles.tipMeta}>{dateOf(tooltip.live.date).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' })} · {formatCount(tooltip.live.count)} votos{tooltip.live.clipCount ? ` · ${formatCount(tooltip.live.clipCount)} ${tooltip.live.clipCount === 1 ? 'clip' : 'clips'}` : ''}</div>
@@ -201,7 +201,7 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
                 <StarRating key={live.id ?? live.date} value={demo || !live.id ? votes[live.date] : live.myVote} onVote={value => vote(live, value)} />
                 {voteError && voteError.id === live.id && <p className={styles.voteError} role="alert">{voteError.message}</p>}
               </div>
-            : <div className={styles.score}><Star /><strong>{live.count ? formatScore(scoreOf(live)) : '—'}</strong><span>{live.count ? `(${formatCount(live.count)})` : 'Sem avaliações'}</span></div>}
+            : <div className={styles.score}><Star /><strong>{hasScore(live) ? formatScore(scoreOf(live)) : '—'}</strong><span>{live.count ? `(${formatCount(live.count)})` : hasScore(live) ? 'Pelos clips, ainda sem votos' : 'Sem avaliações'}</span></div>}
           <h3 className={styles.title} title={live.title}>{live.title}</h3>
           <div className={styles.date}>{dateOf(live.date).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
           <LiveTag date={live.date} />
@@ -235,13 +235,13 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
                   if (date > today) return <div key={week} className={`${styles.cell} ${styles.future}`} title={`Dia ${day} — ainda não aconteceu`}>·</div>
                   if (!item) return <div key={week} className={`${styles.cell} ${styles.none}`} title={`Dia ${day} — sem live`}>—</div>
                   const color = scaleFor(scoreOf(item))
-                  return <button key={week} type="button" className={styles.cell} style={item.count ? { background: color.bg, color: color.fg } : { background: '#242832', color: '#fff' }}
+                  return <button key={week} type="button" className={styles.cell} style={hasScore(item) ? { background: color.bg, color: color.fg } : { background: '#242832', color: '#fff' }}
                     aria-label={`Dia ${day}: ${dayLives.length} transmissão, ${item.title}${item.isLive ? ', em direto' : ''}`} aria-pressed={live?.date === item.date}
                     onClick={() => select(item)} onMouseMove={event => showTip(item, event.clientX, event.clientY)} onFocus={event => {
                       if (!event.currentTarget.matches(':focus-visible')) return
                       const rect = event.currentTarget.getBoundingClientRect()
                       showTip(item, rect.left + rect.width / 2, rect.top)
-                    }} onBlur={() => setTooltip(null)}>{item.count ? formatScore(scoreOf(item)) : item.isLive ? '●' : <Film size={16} aria-hidden="true" />}</button>
+                    }} onBlur={() => setTooltip(null)}>{hasScore(item) ? formatScore(scoreOf(item)) : item.isLive ? '●' : <Film size={16} aria-hidden="true" />}</button>
                 })}
               </Fragment>)}
             </div>

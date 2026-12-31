@@ -45,14 +45,18 @@ const PRIOR_VOTES = 5
 /** Peso dos votos na nota; o resto vem do desempenho dos clips face às outras lives do streamer. */
 const VOTES_WEIGHT = 0.65
 
+/** Uma live tem nota se tiver votos ou clips; só fica sem nota quando não tem nenhum dos dois. */
+export const hasScore = (live: Pick<Live, 'count' | 'clipCount' | 'performance'>) => live.count > 0 || Boolean(live.clipCount && live.performance !== undefined)
+
 /**
- * Nota mostrada (1–10). Sem votos não há nota.
+ * Nota mostrada (1–10). Sem votos nem clips não há nota (0).
+ * - Só com clips: a parte dos votos fica na média do streamer (7 se ainda ninguém votou em nada), até chegar o primeiro voto.
  * - Votos: média bayesiana (os votos da live + PRIOR_VOTES votos na média do streamer), para 1 ou 2 votos não darem logo 10.
  * - Clips: o desempenho relativo (0–1) vira uma nota de 4 a 10. Como é uma posição entre as lives do próprio streamer,
  *   as notas espalham-se mesmo quando a comunidade dá 10 a tudo: só a melhor live do streamer pode chegar ao 10.
  */
-export const scoreOf = (live: Pick<Live, 'average' | 'count' | 'performance' | 'prior'>) => {
-  if (!live.count) return 0
+export const scoreOf = (live: Pick<Live, 'average' | 'count' | 'clipCount' | 'performance' | 'prior'>) => {
+  if (!hasScore(live)) return 0
   const prior = live.prior ?? 7
   const votes = (live.average * live.count + prior * PRIOR_VOTES) / (live.count + PRIOR_VOTES)
   const raw = live.performance === undefined ? votes : VOTES_WEIGHT * votes + (1 - VOTES_WEIGHT) * (4 + 6 * live.performance)
@@ -91,10 +95,10 @@ export function withPerformance(lives: Live[], clipsOf: (live: Live) => LiveClip
     const actions = clips.reduce((sum, clip) => sum + clip.likes + clip.comments + (clip.shares ?? 0), 0)
     return { count: clips.length, views, median: median(clips.map(clip => clip.views)), engagement: views ? actions / views : 0 }
   })
-  if (!metrics.some(metric => metric.count)) return lives.map(live => ({ ...live, prior }))
+  if (!metrics.some(metric => metric.count)) return lives.map(live => ({ ...live, prior, clipCount: 0 }))
   const views = percentiles(metrics.map(metric => metric.views)), count = percentiles(metrics.map(metric => metric.count))
   const typical = percentiles(metrics.map(metric => metric.median)), engagement = percentiles(metrics.map(metric => metric.engagement))
-  return lives.map((live, index) => ({ ...live, prior,
+  return lives.map((live, index) => ({ ...live, prior, clipCount: metrics[index].count,
     performance: 0.45 * views[index] + 0.25 * count[index] + 0.2 * typical[index] + 0.1 * engagement[index] }))
 }
 
