@@ -3,6 +3,10 @@ import { loadClipperDetails, loadClipperVideos } from '@/lib/leaderboards/clippe
 
 // Rota GET (e não server action) para os pedidos correrem em paralelo
 // e poderem ser feitos antecipadamente quando o rato passa por cima de um clipper.
+/** Páginas públicas: um minuto na cache da Vercel (sem correr a função) e 30 s no browser. */
+const reply = <T extends { shared: boolean }>({ shared, ...body }: T) => NextResponse.json(body, { headers: {
+  'Cache-Control': 'private, max-age=30', ...(shared ? { 'Vercel-CDN-Cache-Control': 'public, s-maxage=60' } : {}) } })
+
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string; participantId: string }> }) {
   const { slug, participantId } = await params
   const search = new URL(request.url).searchParams
@@ -15,9 +19,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 })
     const page = await loadClipperVideos(slug, participantId, periodKey, order, offset)
     if (!page) return NextResponse.json({ error: 'Clipper indisponível' }, { status: 404 })
-    return NextResponse.json(page, { headers: { 'Cache-Control': 'private, max-age=30' } })
+    return reply(page)
   }
   const details = await loadClipperDetails(slug, participantId, periodKey)
   if (!details) return NextResponse.json({ error: 'Clipper indisponível' }, { status: 404 })
-  return NextResponse.json(details, { headers: { 'Cache-Control': 'private, max-age=30' } })
+  return reply(details)
 }

@@ -1,6 +1,7 @@
 import 'server-only'
 import { createHash, randomUUID } from 'node:crypto'
 import { cookies } from 'next/headers'
+import { dayFormat } from '@/lib/format'
 
 /** Cookie com um identificador anónimo do browser: um voto por browser e por live. */
 const VOTER_COOKIE = 'farmerrr_voter'
@@ -24,7 +25,7 @@ export async function ensureVoterHash() {
   return hashVoter(id)
 }
 
-const dayIn = (date: Date, timezone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+const dayIn = (date: Date, timezone: string) => dayFormat(timezone).format(date)
 
 /**
  * A votação de uma live fica aberta durante um mês, no fuso da competição: desde o início da live até ao fim do mesmo dia

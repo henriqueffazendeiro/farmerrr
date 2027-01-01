@@ -14,7 +14,7 @@ export async function loadClipperVideos(slug: string, participantId: string, per
 }
 type Entry = { at: number; promise: Promise<ClipperDetails>; value?: ClipperDetails }
 
-const MAX_AGE = 60_000
+const MAX_AGE = 300_000
 const entries = new Map<string, Entry>()
 const keyOf = (slug: string, participantId: string, periodKey: string) => `${slug}|${participantId}|${periodKey}`
 

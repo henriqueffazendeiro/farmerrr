@@ -12,9 +12,9 @@ de produção (substituir DOMINIO pelo endereço real). Não usar URLs de previe
 
 | Tarefa | URL | Intervalo inicial |
 | --- | --- | --- |
-| Detetar lives | https://DOMINIO/api/cron/streams | 1 minuto |
-| Agendar clippers | https://DOMINIO/api/cron/schedule | 15 minutos |
-| Processar clippers | https://DOMINIO/api/cron/sync?limit=1 | 1 minuto |
+| Detetar lives | https://DOMINIO/api/cron/streams | 5 minutos |
+| Agendar clippers | https://DOMINIO/api/cron/schedule | 5 minutos |
+| Processar clippers | https://DOMINIO/api/cron/sync?limit=25&background=1 | 5 minutos (1 min depois de agendar) |
 | Gerar recaps | https://DOMINIO/api/cron/recaps | 1 hora |
 
 Em cada tarefa, adicionar o cabeçalho HTTP Authorization com o valor
@@ -30,8 +30,8 @@ Antes de ativar os agendamentos:
 4. Ativar as tarefas e acompanhar o histórico de execuções e os limites de uso.
 
 O cron-job.org espera até 30 segundos pela resposta. O processamento de clippers
-usa limit=1 para reduzir cada lote. Para TikTok, usar
-`/api/cron/sync?limit=1&background=1` se a importação exceder esse prazo: responde
+corre em lotes de 25 de 5 em 5 minutos: o ranking recalcula-se uma vez por lote, o que gasta menos CPU. Usar
+`/api/cron/sync?limit=25&background=1`, porque a importação excede esse prazo: responde
 HTTP 202 e executa a fila com `after()` no servidor Next/Vercel, dentro do limite
 de 300 segundos da função. A resposta confirma apenas a aceitação. Verificar os
 resultados em `sync_jobs` e os logs; não confundir 202 com importação concluída.

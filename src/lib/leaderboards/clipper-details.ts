@@ -32,6 +32,9 @@ async function boardFor(slug: string, periodKey: string) {
   return leaderboard
 }
 
+/** Página pública: a resposta é igual para toda a gente e pode ficar na cache da Vercel. As outras só o dono as vê. */
+const isShared = (leaderboard: Board) => leaderboard.is_public && leaderboard.status !== 'draft'
+
 const clippersOf = (leaderboard: Board, periodKey: string) =>
   periodKey === WEEK_PERIOD ? getWeek(leaderboard).then(data => data.clippers) : getClippers(leaderboard.id, periodKey)
 
@@ -57,7 +60,7 @@ export async function loadClipperDetails(slug: string, participantId: string, pe
   const clipper = rows.find(row => row.participantId === participantId && row.status === 'active')
   if (!clipper) return null
   const discord = demo ? null : await discordOf(clipper.clipperProfileId)
-  return { clipper, videos: page.videos, hasMore: page.hasMore, earningsCents: leaderboard.blur_rewards ? null : earnings, discord }
+  return { shared: isShared(leaderboard), clipper, videos: page.videos, hasMore: page.hasMore, earningsCents: leaderboard.blur_rewards ? null : earnings, discord }
 }
 
 /** Mais clips do perfil (ou a primeira página dos recentes): só de um clipper ativo nesta competição. */
@@ -65,5 +68,5 @@ export async function loadClipperVideos(slug: string, participantId: string, per
   const leaderboard = await boardFor(slug, periodKey)
   if (!leaderboard) return null
   const [rows, page] = await Promise.all([clippersOf(leaderboard, periodKey), videosPage(leaderboard, participantId, periodKey, order, offset)])
-  return rows.some(row => row.participantId === participantId && row.status === 'active') ? page : null
+  return rows.some(row => row.participantId === participantId && row.status === 'active') ? { ...page, shared: isShared(leaderboard) } : null
 }

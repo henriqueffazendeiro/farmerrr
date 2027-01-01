@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { createClient } from '@/lib/supabase/server'
+import { readClient } from '@/lib/supabase/public-reader'
 import { ALL_TIME, HISTORY_PERIOD, periodBounds } from '@/lib/period'
 import type {
   ClipperProfile,
@@ -40,7 +40,7 @@ export type VideoRow = Video & {
 
 /** Leaderboard público pelo endereço. Devolve null se for privado ou rascunho. */
 export async function getLeaderboardBySlug(slug: string): Promise<Leaderboard | null> {
-  const supabase = await createClient()
+  const supabase = await readClient()
   const { data } = await supabase
     .from('leaderboards')
     .select('*')
@@ -50,7 +50,7 @@ export async function getLeaderboardBySlug(slug: string): Promise<Leaderboard | 
 }
 
 export async function getCreatorOf(leaderboard: Leaderboard) {
-  const supabase = await createClient()
+  const supabase = await readClient()
   const { data } = await supabase
     .from('creators')
     .select('*')
@@ -68,7 +68,7 @@ export async function getClippers(
   leaderboardId: string,
   periodKey: string,
 ): Promise<ClipperRow[]> {
-  const supabase = await createClient()
+  const supabase = await readClient()
 
   const { data: participants } = await supabase
     .from('leaderboard_participants')
@@ -164,7 +164,7 @@ export async function getVideos(
   leaderboard: Leaderboard,
   { periodKey, limit = 24, participantId, includeExcluded = false, orderBy = 'views', since }: VideoQuery,
 ): Promise<VideoRow[]> {
-  const supabase = await createClient()
+  const supabase = await readClient()
   const bounds = periodBounds(leaderboard, periodKey)
   const to = bounds.to
   const from = since && Date.parse(since) > bounds.from.getTime() ? new Date(since) : bounds.from

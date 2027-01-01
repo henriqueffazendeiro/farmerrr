@@ -1,5 +1,6 @@
 import 'server-only'
 import { getCreatorOf, getLeaderboardBySlug, getRewards, getVideos } from '@/lib/leaderboards/public-data'
+import { dayFormat } from '@/lib/format'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { SANDBOX_SLUG } from '@/lib/leaderboards/demo'
 import { ALL_TIME, currentPeriodKey, periodBounds } from '@/lib/period'
@@ -29,7 +30,7 @@ const DAY = 86_400_000
 
 /** '2026-11-05' no fuso da competição. */
 function dayKey(date: Date, timeZone: string) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+  return dayFormat(timeZone).format(date)
 }
 
 const labelOf = (key: string) => {

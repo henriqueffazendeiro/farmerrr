@@ -12,7 +12,9 @@ export const SCALE = [
 
 export const scaleFor = (score: number) => SCALE.find(level => score >= level.min) ?? SCALE[SCALE.length - 1]
 export const formatScore = (score: number) => score.toFixed(1).replace('.', ',')
-export const formatCount = (count: number) => new Intl.NumberFormat('pt-PT', { useGrouping: true }).format(count)
+// Criar um formatador é caro e a página usa-o centenas de vezes: fica um só.
+const countFormat = new Intl.NumberFormat('pt-PT', { useGrouping: true })
+export const formatCount = (count: number) => countFormat.format(count)
 export const dayAt = (week: number, row: number) => week * 7 + row + 1
 export const dateOf = (date: string) => new Date(`${date}T12:00:00`)
 

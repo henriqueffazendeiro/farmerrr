@@ -13,6 +13,12 @@ export async function middleware(request: NextRequest) {
 
   if (!supabaseConfigured) return NextResponse.next()
 
+  // Sem cookies do Supabase não há sessão para renovar: as páginas públicas seguem
+  // logo, sem criar o cliente (também os crons, os webhooks e os clippers).
+  if (!request.nextUrl.pathname.startsWith('/dashboard') && !request.cookies.getAll().some(({ name }) => name.startsWith('sb-'))) {
+    return NextResponse.next()
+  }
+
   let response = NextResponse.next({ request })
 
   const supabase = createServerClient(

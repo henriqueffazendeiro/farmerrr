@@ -3,6 +3,7 @@ import { cache } from 'react'
 
 import * as board from '@/lib/db/board'
 import * as queries from '@/lib/db/queries'
+import { dayFormat } from '@/lib/format'
 import { supabaseConfigured } from '@/lib/config/env'
 import { DEMO_ID, DEMO_SLUG, SANDBOX_SLUG, demoLeaderboard, demoCreator, demoClippers, demoRewards, demoVideos } from './demo'
 import { CLIP_COVERS, LIVE_COVERS } from './demo-covers'
@@ -21,7 +22,7 @@ function seeded(text: string) {
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
 }
 
-const dayKey = (time: number, timezone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(time))
+const dayKey = (time: number, timezone: string) => dayFormat(timezone).format(new Date(time))
 
 /** Notas das lives da demo por dia da semana (domingo a sábado) e semana do mês, como na página inicial. Sem notas = folga. */
 const SANDBOX_SCORES: (number[] | null)[] = [

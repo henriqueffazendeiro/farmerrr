@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { LivesView } from '@/components/lives/LivesView'
@@ -414,7 +414,19 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   // Quem já participa (ou é o dono) não vê "Participar": vê as suas definições.
   const isClipper = !isOwner && clipperSettings != null
   const canJoin = isActive && !isOwner && !isClipper
-  const prefetchClipper = (row: ClipperRow) => () => { loadClipperDetails(lb.slug, row.participantId, periodKey).catch(() => {}) }
+  // Só quando o rato pára num clipper (ou ao carregar): passar por cima da tabela pedia o perfil de todos ao servidor.
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(hoverTimer.current), [])
+  const loadClipper = (row: ClipperRow) => { clearTimeout(hoverTimer.current); loadClipperDetails(lb.slug, row.participantId, periodKey).catch(() => {}) }
+  const prefetchClipper = (row: ClipperRow) => ({
+    onPointerEnter: (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return
+      clearTimeout(hoverTimer.current)
+      hoverTimer.current = setTimeout(() => loadClipper(row), 250)
+    },
+    onPointerLeave: () => clearTimeout(hoverTimer.current),
+    onPointerDown: (event: PointerEvent) => { if (event.pointerType === 'mouse') loadClipper(row) },
+  })
 
   // Da esquerda para a direita: Pagos/Ganhos, Manual, Definições/Conta e a casa (a primeira, encostada à direita).
   const headerTabs: { key: string; label: string; icon: LucideIcon; onClick: () => void; panel?: boolean }[] = [
@@ -498,7 +510,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
                 const index = podium.indexOf(row)
                 const reward = !prizePeriod ? undefined : rewards.find(r => r.position === index + 1)
                 const prizeText = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label ?? null
-                return <button type="button" onClick={interactive ? () => setSelectedClipper(row) : undefined} onPointerEnter={interactive ? prefetchClipper(row) : undefined} onFocus={interactive ? prefetchClipper(row) : undefined} tabIndex={interactive ? undefined : -1} aria-label={`Ver perfil de ${row.displayName}`} aria-haspopup="dialog" key={row.participantId} className={`${ranking.podiumColumn} ${ranking[`podiumPlace${index + 1}`]}`}>
+                return <button type="button" onClick={interactive ? () => setSelectedClipper(row) : undefined} {...(interactive ? prefetchClipper(row) : {})} tabIndex={interactive ? undefined : -1} aria-label={`Ver perfil de ${row.displayName}`} aria-haspopup="dialog" key={row.participantId} className={`${ranking.podiumColumn} ${ranking[`podiumPlace${index + 1}`]}`}>
                   <span className={ranking.podiumRing}>
                   
                     <Portrait src={row.avatarUrl} name={row.displayName} className={ranking.podiumPortrait} />
@@ -579,7 +591,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const demoPage = sandbox && lb.slug === SANDBOX_SLUG
 
   return <div className={styles.page} data-product-page data-embedded={embedded || !signedIn || undefined}>
-    {!demo && <AutoRefresh seconds={60} />}
+    {!demo && <AutoRefresh seconds={300} />}
 
     <header className={styles.header}>
       <div className={styles.headerInner}>
@@ -760,7 +772,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
                 const position = i + 1
                 const reward = prizePeriod ? rewards.find(r => r.position === position) : undefined
                 const prize = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label
-                return <tr key={row.participantId} data-id={row.participantId} className={ranking.clipperRow} onClick={() => setSelectedClipper(row)} onPointerEnter={prefetchClipper(row)} onFocus={prefetchClipper(row)}>
+                return <tr key={row.participantId} data-id={row.participantId} className={ranking.clipperRow} onClick={() => setSelectedClipper(row)} {...prefetchClipper(row)}>
                   <td>{blurStats ? <span className={`${ranking.position} ${ranking.positionBlurred}`} role="img" aria-label="Lugar por definir" />
                     : <span className={`${ranking.position} ${position <= 3 ? ranking[`rank${position}`] : ''}`}>{position <= 3 && <Laurel className={ranking.positionWreath} />}<span className={ranking.positionNumber}>{position}</span></span>}</td>
                   <td><button type="button" className={ranking.clipperCell} aria-haspopup="dialog" title={`Ver perfil de ${row.displayName}`}><Portrait src={row.avatarUrl} name={row.displayName} /><strong>{row.displayName}</strong></button></td>

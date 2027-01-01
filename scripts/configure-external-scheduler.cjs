@@ -2,9 +2,9 @@ const { loadEnvConfig } = require('@next/env');
 loadEnvConfig(process.cwd());
 const { checkProductionCrons, origin } = require('./check-production-crons.cjs');
 const definitions = [
-  { title: 'farmerrr · Detetar lives', path: '/api/cron/streams', minutes: [-1] },
+  { title: 'farmerrr · Detetar lives', path: '/api/cron/streams', minutes: [3, 8, 13, 18, 23, 28, 33, 38, 43, 48, 53, 58] },
   { title: 'farmerrr · Agendar clippers', path: '/api/cron/schedule', minutes: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] },
-  { title: 'farmerrr · Atualizar clippers', path: '/api/cron/sync?limit=5&background=1', minutes: [-1] },
+  { title: 'farmerrr · Atualizar clippers', path: '/api/cron/sync?limit=25&background=1', minutes: [1, 6, 11, 16, 21, 26, 31, 36, 41, 46, 51, 56] },
   { title: 'farmerrr · Gerar recaps', path: '/api/cron/recaps', minutes: [5] },
 ];
 async function api(path, method = 'GET', body) {

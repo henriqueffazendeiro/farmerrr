@@ -12,7 +12,7 @@ async function handle(request: NextRequest) {
   }
 
   const requested = Number(new URL(request.url).searchParams.get('limit') ?? 5)
-  const limit = Number.isFinite(requested) ? Math.min(Math.max(Math.floor(requested), 1), 10) : 5
+  const limit = Number.isFinite(requested) ? Math.min(Math.max(Math.floor(requested), 1), 25) : 5
 
   // External schedulers can acknowledge immediately while Next/Vercel keeps
   // the server invocation alive. Actual results remain in sync_jobs.

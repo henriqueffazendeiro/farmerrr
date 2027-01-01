@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { StreamerLeaderboard } from '@/components/leaderboard/streamer-leaderboard'
-import { getClippers, getCreatorOf, getLeaderboardBySlug, getLeaderboardTotals, getRewards, getVideos, getWeek, isDemoLeaderboard, sandboxLives, sandboxPaidMonths } from '@/lib/leaderboards/public-data'
+import { getCreatorOf, getLeaderboardBySlug, getRewards, isDemoLeaderboard, sandboxLives, sandboxPaidMonths } from '@/lib/leaderboards/public-data'
+import { getPageData } from '@/lib/leaderboards/page-data'
 import { PREVIEW_MEMBER_SLUGS, SANDBOX_MANUAL_CLIPS, SANDBOX_SLUG } from '@/lib/leaderboards/demo'
-import { liveDateFor, type LiveClip } from '@/components/lives/live-clips'
 import { withPerformance } from '@/components/lives/scale'
-import { ALL_TIME, availablePeriods, currentPeriodEnd, currentPeriodKey, upcomingStart, WEEK_PERIOD } from '@/lib/period'
+import { availablePeriods, currentPeriodEnd, currentPeriodKey, upcomingStart, WEEK_PERIOD } from '@/lib/period'
 import { getCreatorLives, getCreatorPlatform } from '@/lib/streams/data'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { SettingsContent } from '@/components/dashboard/settings-content'
@@ -35,13 +35,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!lb) return { title: 'Competição não encontrada' }
   return { title: { absolute: lb.name },
     ...(isDemoLeaderboard(lb.id) ? { robots: { index: false, follow: false } } : {}) }
-}
-
-/** Totais somados dos vídeos, quando ainda não há ranking (a competição não começou). */
-function videoTotals(videos: Awaited<ReturnType<typeof getVideos>>) {
-  const total_views = videos.reduce((sum, video) => sum + video.latest_views, 0)
-  return { total_views, total_clips: videos.length, active_clippers: new Set(videos.map(video => video.participantId)).size,
-    total_likes: videos.reduce((sum, video) => sum + video.latest_likes, 0), avg_views: videos.length ? Math.round(total_views / videos.length) : 0 }
 }
 
 export default async function PublicLeaderboardPage({ params, searchParams }: Props) {
@@ -76,61 +69,20 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const prizePromise = settingsPromise.then(settings => settings === undefined || sandbox ? [null, null] as const
     : Promise.all([duePrize(leaderboard), upcomingPrize(leaderboard)])
       .catch(error => { console.error('[prize due]', error instanceof Error ? error.message : error); return [null, null] as const }))
-  // Carrega todos os períodos (mês atual, "de sempre" e esta semana) em paralelo,
-  // para o cliente trocar de separador sem voltar ao servidor.
-  // Antes de a competição começar, o ranking está a zero mas os cartões de cima mostram o que a comunidade já publicou.
-  const openBoard = upcomingStart(leaderboard) ? { ...leaderboard, starts_at: new Date(0).toISOString() } : null
-  const datasetsPromise = Promise.all([...periods.map(async period => {
-    const [rows, periodTotals] = await Promise.all([getClippers(leaderboard.id, period),
-      openBoard && period !== ALL_TIME ? getVideos(openBoard, { periodKey: period, limit: 5000, orderBy: 'date' }).then(videoTotals) : getLeaderboardTotals(leaderboard.id, period)])
-    return [period, { clippers: rows.filter(c => c.status === 'active'), totals: periodTotals }] as const
-  }), Promise.all([getWeek(leaderboard), openBoard ? getWeek(openBoard) : null]).then(([{ clippers, totals }, open]) => [WEEK_PERIOD, { clippers, totals: open?.totals ?? totals }] as const)]).then(entries => Object.fromEntries(entries))
-  // Clips reais para o mural: os mais vistos de cada período (sem repetidos).
-  // Para as lives vêm, à parte, todos os clips publicados desde a primeira live (ver liveDateFor): escolhidos por data e não
-  // por views, senão os clips acabados de publicar (ainda com poucas views) ficavam de fora da última live.
   const livesPromise = demo || demoPage ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone)
-  const liveVideosPromise = demo ? Promise.resolve([]) : livesPromise.then(lives => demoPage || lives.length
-    ? getVideos(leaderboard, { periodKey: ALL_TIME, since: lives[0]?.startedAt, limit: 5000, orderBy: 'date' }) : [])
-  const videosPromise = demo ? Promise.resolve({ wall: [], all: [] }) : Promise.all([...periods.map(period =>
-    getVideos(leaderboard, { periodKey: period, limit: 60, orderBy: 'views' })), liveVideosPromise])
-    .then(lists => {
-      // Fica a versão do primeiro período (o mês): na demo, o mês inventado traz datas e hashtags próprias.
-      const unique = new Map<string, typeof lists[number][number]>()
-      for (const video of lists.flat()) if (!unique.has(video.id)) unique.set(video.id, video)
-      const all = [...unique.values()].sort((a, b) => b.latest_views - a.latest_views)
-      const wall = new Set(lists.slice(0, periods.length).flat().map(video => video.id))
-      return { wall: all.filter(video => wall.has(video.id)), all }
-    })
+  const dataPromise = Promise.all([livesPromise, userPromise]).then(([stored, user]) => getPageData(leaderboard, {
+    periods, lives: demoPage ? sandboxLives(leaderboard) : stored, demo, demoPage, fresh: user != null || entrou === '1' }))
   // Membro: sem a taxa do farmerrr (muda o valor que cada lugar recebe).
   const memberPromise = demo || sandbox ? Promise.resolve(false) : creatorIsMember(leaderboard.creator_id)
-  const [creator, datasets, rewards, storedLives, settingsContent, videos, member, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
-    creatorPromise, datasetsPromise, getRewards(leaderboard),
+  const [creator, { datasets, clips, byLiveDate }, rewards, storedLives, settingsContent, member, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
+    creatorPromise, dataPromise, getRewards(leaderboard),
     livesPromise,
-    settingsPromise, videosPromise, memberPromise, prizePromise, clipperPromise,
+    settingsPromise, memberPromise, prizePromise, clipperPromise,
     demo ? Promise.resolve(null) : getCreatorPlatform(leaderboard.creator_id),
   ])
   const isOwner = sandbox || settingsContent !== undefined
   const { clippers, totals } = datasets[periodKey]
-  const avatars = new Map(Object.values(datasets).flatMap(set => set.clippers).map(row => [row.participantId, row.avatarUrl]))
-  const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: leaderboard.timezone || 'Europe/Lisbon' })
   const baseLives = demoPage ? sandboxLives(leaderboard) : storedLives
-  const toClip = (video: typeof videos.all[number]): LiveClip => {
-    const publishedAt = localDate.format(new Date(video.published_at))
-    return {
-      providerVideoId: video.provider_video_id,
-      id: video.id, liveDate: liveDateFor({ caption: video.caption, publishedAt: video.published_at, publishedOn: publishedAt }, baseLives), title: video.caption ?? 'Clip sem título', thumbnail: video.thumbnail_url,
-      author: video.username ?? '', authorName: video.clipperName,
-      avatar: video.participantId ? avatars.get(video.participantId) ?? null : null,
-      publishedAt,
-      views: video.latest_views, likes: video.latest_likes, comments: video.latest_comments, shares: video.latest_shares, url: video.url,
-    }
-  }
-  const clips = videos.wall.map(toClip)
-  // Cada live fica com os clips que têm o #dia dela e com os publicados até à live seguinte; o desempenho desses clips face às outras lives entra na nota.
-  const byLiveDate = new Map<string, LiveClip[]>()
-  for (const clip of videos.all.map(toClip)) {
-    if (clip.liveDate) byLiveDate.set(clip.liveDate, [...byLiveDate.get(clip.liveDate) ?? [], clip])
-  }
   // Demo: lives inventadas até ontem, já com a nota feita.
   const lives = (demoPage ? baseLives : withPerformance(baseLives, live => byLiveDate.get(live.date) ?? [])).map(live => {
     const tagged = byLiveDate.get(live.date) ?? []

@@ -2,6 +2,7 @@ import 'server-only'
 
 import { cache } from 'react'
 import { createClient, getCurrentUser } from '@/lib/supabase/server'
+import { readClient } from '@/lib/supabase/public-reader'
 import type { Creator, Leaderboard, Reward } from '@/lib/db/types'
 
 /** O creator do utilizador autenticado (o primeiro, se houver vários). */
@@ -99,7 +100,7 @@ export async function getPublicRewards(leaderboard: Pick<Leaderboard, 'id' | 'bl
 
 /** Totais do período pedido ('all' ou 'YYYY-MM'). */
 export async function getLeaderboardTotals(leaderboardId: string, periodKey: string) {
-  const supabase = await createClient()
+  const supabase = await readClient()
   const { data } = await supabase.rpc('leaderboard_totals', {
     p_leaderboard_id: leaderboardId,
     p_period_key: periodKey === 'all' ? 'history' : periodKey,

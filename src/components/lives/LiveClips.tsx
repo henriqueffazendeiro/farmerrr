@@ -73,9 +73,14 @@ function useTwoRows(resetKey: string) {
   return { box, height, atEnd, onScroll }
 }
 
+/** Cartões desenhados no servidor: as 2 filas visíveis (4 colunas) e uma de folga. Os outros juntam-se no browser. */
+const SERVER_CARDS = 12
+
 export function LiveClips({ live, lives, month, today, clips: tracked }: { live?: Live; lives: Live[]; month: string; today: string; clips?: LiveClip[] }) {
   const [selectedClip, setSelectedClip] = useState<LiveClip | null>(null)
   const [chosen, setChosen] = useState<Period | null>(null)
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
   const byViews = (a: LiveClip, b: LiveClip) => b.views - a.views || a.id.localeCompare(b.id)
   // A semana é a da live mostrada (ou a atual, se não houver live).
   const [weekStart, weekEnd] = weekRange(live?.date ?? today)
@@ -103,7 +108,7 @@ export function LiveClips({ live, lives, month, today, clips: tracked }: { live?
         </button>)}
     </div>
     {clips.length ? <div ref={rows.box} className={styles.scroller} data-at-end={rows.atEnd} onScroll={rows.onScroll} style={{ maxHeight: rows.height }}><div className={styles.grid}>
-      {clips.map((clip, index) => <ClipCard key={clip.id} clip={clip} top={index === 0} onPlay={() => setSelectedClip(clip)} />)}
+      {(mounted ? clips : clips.slice(0, SERVER_CARDS)).map((clip, index) => <ClipCard key={clip.id} clip={clip} top={index === 0} onPlay={() => setSelectedClip(clip)} />)}
     </div></div> : <p className={styles.empty}>Ainda não há clips {labels[period]}.</p>}
     {selectedClip && (selectedClip.url || selectedClip.providerVideoId
       ? <TikTokPlayer video={{ provider_video_id: selectedClip.providerVideoId, url: selectedClip.url, caption: selectedClip.title }} onClose={() => setSelectedClip(null)}
