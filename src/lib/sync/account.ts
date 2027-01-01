@@ -2,7 +2,7 @@ import 'server-only'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, SocialAccount, SyncJobKind, Video } from '@/lib/db/types'
-import type { ProviderAccount, ProviderVideo, SocialProvider } from '@/lib/providers/types'
+import type { ProviderVideo, SocialProvider } from '@/lib/providers/types'
 import { ProviderError } from '@/lib/providers/types'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getProvider, isMockMode } from '@/lib/providers/registry'
@@ -45,13 +45,23 @@ const VIDEO_COLUMNS = 'id,social_account_id,provider,provider_video_id,published
 type KnownVideo = Pick<Video, 'id' | 'social_account_id' | 'provider' | 'provider_video_id' | 'published_at' | 'url' | 'caption'
   | 'latest_views' | 'latest_likes' | 'latest_comments' | 'latest_shares' | 'is_deleted'>
 
+const monthStartOf = (now: number) => {
+  const date = new Date(now)
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) - 24 * HOUR
+}
+
+/**
+ * Até onde a procura de clips novos lê sempre: os clips do mês e da semana a
+ * decorrer (com um dia de margem). Os anteriores atualizam-se na leitura completa.
+ */
+export const currentClipsSince = (now = Date.now()) => Math.min(monthStartOf(now), now - 8 * 24 * HOUR)
+
 /**
  * Filtro (PostgREST) dos vídeos cujas métricas já devem ser lidas outra vez.
  * O início do mês leva um dia de margem para cobrir qualquer fuso horário.
  */
 export function dueVideosFilter(now = Date.now()): string {
-  const date = new Date(now)
-  const monthStart = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) - 24 * HOUR
+  const monthStart = monthStartOf(now)
   const recent = new Date(Math.min(monthStart, now - 48 * HOUR)).toISOString()
   return [
     'metrics_updated_at.is.null',
@@ -192,30 +202,15 @@ async function updateMetrics(
 
 // ─── Operações ───────────────────────────────────────────────────────────
 
-/** Os links das imagens do TikTok são assinados e mudam a cada pedido; a imagem é a mesma se o caminho for igual. */
-function imagePath(url: string | null): string | null {
-  if (!url) return null
-  try { return new URL(url).pathname } catch { return url }
-}
-
-function profileIsCurrent(account: SocialAccount, info: ProviderAccount, now = Date.now()): boolean {
-  // Pelo menos de hora a hora grava-se sempre: o link assinado da imagem expira.
-  if (!account.stats_updated_at || now - new Date(account.stats_updated_at).getTime() >= HOUR) return false
-  return account.username === info.username && account.display_name === info.displayName
-    && account.profile_url === info.profileUrl && account.provider_union_id === info.unionId
-    && account.follower_count === info.followerCount && account.following_count === info.followingCount
-    && account.likes_count === info.likesCount && account.video_count === info.videoCount
-    && imagePath(account.avatar_url) === imagePath(info.avatarUrl)
-}
-
 async function syncProfile(
   admin: Admin,
   provider: SocialProvider,
   account: SocialAccount,
   tokens: Awaited<ReturnType<typeof usableTokens>>,
 ): Promise<void> {
+  // Nome, foto e seguidores: basta de hora a hora (o link assinado da imagem também expira).
+  if (account.stats_updated_at && Date.now() - new Date(account.stats_updated_at).getTime() < HOUR) return
   const info = await provider.getAccount(tokens)
-  if (profileIsCurrent(account, info)) return
 
   await admin
     .from('social_accounts')
@@ -270,6 +265,12 @@ async function discover(
     cursor = result.hasMore ? result.cursor : null
     if (!result.hasMore) break
     if (!cursor) throw new ProviderError('Paginação incompleta do TikTok.', 'unknown')
+    // Vêm do mais recente para o mais antigo: daqui para trás já não há clips
+    // novos nem do mês ou da semana, e os outros são da leitura completa.
+    if (!fullPass && Math.min(...result.videos.map((v) => v.publishedAt.getTime())) < currentClipsSince()) {
+      cursor = null
+      break
+    }
   }
 
   if (collected.length === 0) return { discovered: 0, refreshed: 0, cursor, newIds: [] }
@@ -381,8 +382,8 @@ async function runAccountSync(
       const { refreshed, removed } = await refreshMetrics(admin, provider, account, tokens)
       result = { discovered: 0, refreshed, removed }
     } else {
-      // 'discover' faz também o perfil: é uma chamada barata e mantém os
-      // seguidores atualizados sem um job dedicado.
+      // 'discover' faz também o perfil (de hora a hora): mantém os seguidores
+      // atualizados sem um job dedicado.
       await syncProfile(admin, provider, account, tokens)
       const { discovered, refreshed, cursor, newIds } = await discover(admin, provider, account, tokens)
       nextCursor = cursor

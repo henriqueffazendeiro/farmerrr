@@ -268,6 +268,43 @@ test('Discovery writes in bulk, only changed videos, and walks the whole catalog
   }
   assert.equal(passes, 4);
 });
+test('Discovery stops at clips older than the current month and week, and never on a full pass', async () => {
+  const DAY = 86400000, calls = { list: 0, profile: 0 };
+  let age = 0;
+  const provider = { getAccount: async () => { calls.profile++; return { providerUserId: 'open-id' }; }, listVideos: async (_t, { cursor }) => {
+    calls.list++;
+    const n = cursor ? 10 - Number(cursor) : 0;
+    const videos = Array.from({ length: 20 }, (_, i) => ({ providerVideoId: `v${n * 20 + i}`, url: null, caption: null, views: 1, likes: 0, comments: 0, shares: 0, publishedAt: new Date(Date.now() - age - i * 1000) }));
+    return { videos, hasMore: true, cursor: String(9 - n) };
+  } };
+  const account = { id: 'account', clipper_profile_id: 'p', provider: 'tiktok', provider_user_id: 'open-id', status: 'connected', discovery_cursor: null };
+  const db = { from(table) {
+    let ids = [], writing = false;
+    const write = payload => { writing = true; if (table === 'social_accounts') Object.assign(account, payload); return q; };
+    const q = { update: write, upsert: write, insert: write, in(_k, v) { ids = v; return q; }, maybeSingle: async () => ({ data: { ...account }, error: null }),
+      then(resolve) { return Promise.resolve({ data: table === 'videos' && !writing ? ids.map(id => ({ id, provider_video_id: id, url: null, caption: null, latest_views: 1, latest_likes: 0, latest_comments: 0, latest_shares: 0, is_deleted: false })) : [], error: null }).then(resolve); } };
+    for (const name of ['select', 'eq', 'lt']) q[name] = () => q;
+    return q;
+  }, rpc: async () => ({ error: null }) };
+  const sync = load('src/lib/sync/account.ts', {
+    '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/providers/types': types,
+    '@/lib/providers/registry': { isMockMode: () => false }, '@/lib/providers/tiktok': { tiktokProvider: provider },
+    '@/lib/sync/tokens': { usableTokens: async () => ({}) }, '@/lib/sync/thumbnails': {}, '@/lib/sync/history': { recomputeHistory: async () => {} },
+    '@/lib/verification/verify': { verifyNewVideos: async () => {}, reviewAutoExclusions: async () => {} },
+  });
+  const run = async (ageMs, last) => { age = ageMs; calls.list = 0; account.discovery_cursor = null; account.last_discovered_at = last; await sync.syncAccount('account'); return calls.list; };
+  const now = new Date().toISOString();
+  assert.equal(await run(0, now), 3);            // clips atuais: lê as três páginas
+  assert.equal(await run(6 * DAY, now), 3);      // ainda desta semana
+  assert.equal(await run(40 * DAY, now), 1);     // só clips antigos: chega a primeira
+  assert.equal(account.discovery_cursor, null);
+  assert.equal(await run(40 * DAY, null), 3);    // leitura completa: lê tudo na mesma
+  assert.equal(calls.profile, 1);                // o perfil só se pede de hora a hora
+
+  const day = iso => new Date(sync.currentClipsSince(Date.parse(iso))).toISOString().slice(0, 10);
+  assert.equal(day('2027-01-20T12:00:00Z'), '2026-12-31'); assert.equal(day('2027-01-01T12:00:00Z'), '2026-12-24');
+});
+
 test('OAuth code is not decoded twice and absent permissions are not invented', async () => {
   global.fetch = async (_url, init) => {
     assert.equal(init.body.get('code'), 'code%2Fvalue');
