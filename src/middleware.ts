@@ -117,15 +117,14 @@ function sharedPage(request: NextRequest) {
   if (!SLUG_PATTERN.test(slug) || RESERVED_SLUGS.has(slug)) return null
   if (PERSONAL_PARAMS.some(name => searchParams.has(name))) return null
   // Com `publico` escrito à mão também se tiram os cookies: nesse endereço só existe a versão pública.
-  if (!searchParams.has('publico') && request.cookies.getAll().some(({ name }) => name.startsWith('sb-') || name.startsWith('farmerrr_'))) return null
+  if (!searchParams.has('publico') && /sb-|farmerrr_/.test(request.headers.get('cookie') ?? '')) return null
 
   const headers = new Headers(request.headers)
   headers.delete('cookie')
   const url = request.nextUrl.clone()
   url.searchParams.set('publico', '1')
-  const response = NextResponse.rewrite(url, { request: { headers } })
-  response.headers.set('Vercel-CDN-Cache-Control', 'public, s-maxage=180, stale-while-revalidate=120')
-  return response
+  // O tempo de vida da cópia está em next.config.ts (headers).
+  return NextResponse.rewrite(url, { request: { headers } })
 }
 
 /** Domínio antigo de produção: tudo o que lá chega segue para o domínio novo. */
