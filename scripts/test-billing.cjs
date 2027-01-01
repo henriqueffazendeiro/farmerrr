@@ -99,3 +99,17 @@ test('Membership lasts until 7 days after the month it ends, for paying that mon
   assert.equal(billing.isMemberRow(null), false);
   assert.equal(billing.isMemberRow({ status: 'incomplete', plan: 'creator', current_period_end: '2027-01-01T00:00:00Z' }, Date.parse('2027-01-02T00:00:00Z')), false);
 });
+
+test('The courtesy-ended popup shows only after a courtesy with an end date expires', () => {
+  const billing = load('src/lib/billing/stripe.ts', { '@/lib/supabase/admin': { createAdminClient: () => ({}) }, stripe: function Stripe() {} });
+  const end = '2027-02-01T00:00:00+00:00';
+  const january = { status: 'active', plan: 'cortesia', current_period_end: end };
+  assert.equal(billing.endedCourtesy(january, Date.parse('2027-01-31T23:59:00Z')), null);
+  assert.equal(billing.endedCourtesy(january, Date.parse('2027-02-01T00:00:00Z')), end);
+  assert.equal(billing.memberLastDay(end), '7 de fevereiro');
+  // Hora de verão: o fim de junho em Lisboa são as 23:00 UTC.
+  assert.equal(billing.memberLastDay('2027-06-30T23:00:00Z'), '7 de julho');
+  // Cortesia sem fim, adesão paga (ativa ou acabada) ou sem subscrição: nada a avisar.
+  for (const row of [{ ...january, current_period_end: null }, { ...january, plan: 'yearly' }, { ...january, plan: 'yearly', status: 'canceled' }, null])
+    assert.equal(billing.endedCourtesy(row, Date.parse('2027-03-01T00:00:00Z')), null);
+});

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
 import { LoaderCircle, X } from 'lucide-react'
 import { CelebrationConfetti } from './celebration-confetti'
@@ -15,6 +15,8 @@ type Props = {
   param?: string | string[]
   /** Imagem do topo (por defeito o gato). */
   image?: string
+  /** Em vez da imagem do topo (ex.: o selo de membro em 3D). */
+  icon?: ReactNode
   /** Animação: papelinhos (por defeito), notas, ou nenhuma (avisos sem nada a celebrar). */
   celebration?: 'confetti' | 'money' | 'none'
   /** O botão principal envia este formulário (ex.: "Levantar"), em vez de só fechar o pop-up. */
@@ -48,7 +50,7 @@ function SubmitAction({ label, pendingLabel }: { label: string; pendingLabel?: s
 }
 
 /** Pop-up de celebração: "Página pronta" para o streamer; também usado quando um clipper entra na competição. */
-export function PageReady({ title = 'Página pronta', description = 'Está tudo preparado para receber a comunidade.', action = 'Ver página', param = 'criada', image = '/popcat.webp', celebration = 'confetti', submit, dismissKey, waiting, hashtags }: Props = {}) {
+export function PageReady({ title = 'Página pronta', description = 'Está tudo preparado para receber a comunidade.', action = 'Ver página', param = 'criada', image = '/popcat.webp', icon, celebration = 'confetti', submit, dismissKey, waiting, hashtags }: Props = {}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [closed, setClosed] = useState(false)
   const [notice, setNotice] = useState('')
@@ -89,7 +91,7 @@ export function PageReady({ title = 'Página pronta', description = 'Está tudo 
     {celebration !== 'none' && <CelebrationConfetti variant={celebration} />}
     <div className={styles.content}>
       <button type="button" className={`${styles.close} press`} aria-label="Fechar" onClick={close}><X size={18} /></button>
-      <img className={styles.check} src={image} alt="" width={128} height={128} />
+      {icon ?? <img className={styles.check} src={image} alt="" width={128} height={128} />}
       <h1 id="page-ready-title">{title}</h1>
       {hashtags ? <Hashtags slug={hashtags.slug} /> : <p id="page-ready-description">{description}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}

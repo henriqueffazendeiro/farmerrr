@@ -11,7 +11,8 @@ import { getCurrentUser } from '@/lib/supabase/server'
 import { SettingsContent } from '@/components/dashboard/settings-content'
 import { joinFormProps } from '@/components/leaderboard/join-content'
 import { PageReady } from '@/components/dashboard/page-ready'
-import { creatorIsMember } from '@/lib/billing/stripe'
+import { CourtesyEnded } from '@/components/dashboard/courtesy-ended'
+import { creatorIsMember, endedCourtesy, getSubscription } from '@/lib/billing/stripe'
 import { feeFreePeriod } from '@/lib/prizes/fees'
 import { duePrize, paidPrizeMonths, upcomingPrize } from '@/lib/prizes/payments'
 import { StreamerPaidView } from '@/components/prizes/streamer-paid'
@@ -69,6 +70,10 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const prizePromise = settingsPromise.then(settings => settings === undefined || sandbox ? [null, null] as const
     : Promise.all([duePrize(leaderboard), upcomingPrize(leaderboard)])
       .catch(error => { console.error('[prize due]', error instanceof Error ? error.message : error); return [null, null] as const }))
+  // Só o dono vê o aviso de que a cortesia de membro acabou.
+  const courtesyPromise = sandbox ? Promise.resolve(null) : Promise.all([settingsPromise, userPromise]).then(async ([settings, user]) =>
+    settings !== undefined && user ? endedCourtesy(await getSubscription(user.id)) : null)
+    .catch(error => { console.error('[courtesy ended]', error instanceof Error ? error.message : error); return null })
   const livesPromise = demo || demoPage ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone)
   const dataPromise = Promise.all([livesPromise, userPromise]).then(([stored, user]) => getPageData(leaderboard, {
     periods, lives: demoPage ? sandboxLives(leaderboard) : stored, demo, demoPage, fresh: user != null || entrou === '1' }))
@@ -110,6 +115,8 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     {clipperNotice && <p role="status" className="mb-3 text-sm">{prizeNotices[clipperNotice]}</p>}
     <ClipperPrizesView prizes={clipperData.prizes} account={clipperData.payoutAccount} slug={slug} withdraw={false} />
   </div> : undefined
+  // Um pop-up de cada vez: ao voltar de criar a página ou de pagar prémios, este espera pela visita seguinte.
+  const courtesyEnded = criada !== '1' && !premios ? await courtesyPromise : null
   const showPrizeReady = !banned && availableCents > 0 && !premios && entrou !== '1'
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member || feeFreePeriod(currentPeriodKey(leaderboard))}
     isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={upcomingStart(leaderboard) ?? currentPeriodEnd(leaderboard)} notStarted={upcomingStart(leaderboard) != null}
@@ -131,6 +138,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     {isOwner && premios === 'entregue' && <PageReady param="premios" title="Prémios pagos" celebration="money"
       image="https://cdn.7tv.app/emote/01HRBKB9T000072EX513ZQ4552/4x.png"
       description="Os prémios ficaram registados como entregues. Um novo mês já começou: boa sorte aos teus clippers!" action="Fechar" />}
+    {courtesyEnded && <CourtesyEnded endedAt={courtesyEnded} />}
     {banned && <BannedPopup slug={leaderboard.slug} reason={banned.reason} />}
     {clipperData && !banned && entrou === '1' && <PageReady param="entrou" title="Inscrição feita"
       hashtags={{ slug: leaderboard.slug }}

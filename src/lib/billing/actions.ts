@@ -3,10 +3,25 @@
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { publicEnv } from '@/lib/config/env'
-import { billingConfigured, getSubscription, isStaleStripeId, stripe } from './stripe'
+import { billingConfigured, getSubscription, isActive, isStaleStripeId, stripe } from './stripe'
+import { checkoutUrl } from './checkout'
+import { getMyCreator, getMyLeaderboard } from '@/lib/db/queries'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 const appUrl = () => (publicEnv.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '')
+
+/** "Tornar-me membro" (pop-up do fim da cortesia): abre o Checkout do Stripe e no fim volta à página do streamer. */
+export async function becomeMemberAction() {
+  const user = await getCurrentUser()
+  // Sem sessão: entra e segue logo para o pagamento.
+  if (!user) redirect(`/entrar?seguinte=${encodeURIComponent('/dashboard/subscricao')}`)
+  const [current, creator] = await Promise.all([getSubscription(user.id), getMyCreator()])
+  const leaderboard = creator ? await getMyLeaderboard(creator.id) : null
+  const page = leaderboard ? `/${leaderboard.slug}` : '/dashboard'
+  // Já é membro (ex.: aderiu noutro separador): não cobra segunda vez.
+  if (isActive(current) || !billingConfigured()) redirect(page)
+  redirect(await checkoutUrl({ userId: user.id, email: user.email, next: page, cancel: page }))
+}
 
 /**
  * "Gerir subscrição" (membros): abre o portal do Stripe, onde o membro troca o cartão,

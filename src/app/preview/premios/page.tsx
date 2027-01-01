@@ -6,6 +6,7 @@ import { availablePeriods } from '@/lib/period'
 import { ClipperSettingsView } from '@/components/clipper/clipper-settings'
 import type { ClipperPrize } from '@/lib/prizes/payouts'
 import { PageReady } from '@/components/dashboard/page-ready'
+import { CourtesyEnded } from '@/components/dashboard/courtesy-ended'
 import { ClipperPrizesView, ClipperWithdrawButton } from '@/components/prizes/clipper-prizes'
 
 const demoPrize = (id: string, over: Partial<ClipperPrize>): ClipperPrize => ({
@@ -24,6 +25,7 @@ export const metadata: Metadata = { title: 'Pré-visualizar entregar prémios', 
  * ?como=visitante → vista por quem ainda não participa (com "Participar").
  * ?como=clipper&popup=premio → o pop-up "Prémio disponível" (o botão só fecha).
  * ?popup=pago → o pop-up "Prémios pagos" que o dono vê ao voltar do pagamento.
+ * ?popup=cortesia → o pop-up do fim da cortesia de membro (o botão abre mesmo o pagamento, com a sessão iniciada).
  * ?processando=1 → o dono pagou por Multibanco e a referência ainda não foi paga.
  */
 export default async function PrizeDuePreviewPage({ searchParams }: { searchParams: Promise<{ como?: string; popup?: string; processando?: string }> }) {
@@ -63,6 +65,7 @@ export default async function PrizeDuePreviewPage({ searchParams }: { searchPara
     {popup === 'premio' && <PageReady param={[]} title="Prémio disponível" celebration="money"
       image="https://cdn.7tv.app/emote/01JV0DYKQZ8F4FJ7GPMM8RJP35/4x.gif"
       description="Parabéns! 475,90 € prontos a levantar para o IBAN." action="Levantar 475,90 €" />}
+    {popup === 'cortesia' && <CourtesyEnded preview endedAt="2027-02-01T00:00:00Z" />}
     {popup === 'pago' && <PageReady param={[]} title="Prémios pagos" celebration="money"
       image="https://cdn.7tv.app/emote/01HRBKB9T000072EX513ZQ4552/4x.png"
       description="Os vencedores já podem levantar os prémios para o IBAN." action="Fechar" />}

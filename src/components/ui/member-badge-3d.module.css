@@ -1,0 +1,9 @@
+.scene { width: 112px; height: 112px; margin: 0 auto 20px; perspective: 520px; }
+.badge { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(10deg) rotateY(34deg) rotateZ(-4deg); animation: sway 5s ease-in-out infinite alternate; }
+/* Cada fatia fica 1px à frente da anterior, centradas no eixo de rotação. */
+.badge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: translateZ(calc((var(--z) - 10) * 1px)); }
+.side path { fill: #a35600; stroke: #a35600; stroke-width: .35; }
+.side:first-child path { fill: #7a4000; }
+.check { fill: none; stroke: var(--color-canvas); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes sway { from { transform: rotateX(10deg) rotateY(42deg) rotateZ(-4deg); } to { transform: rotateX(6deg) rotateY(22deg) rotateZ(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }

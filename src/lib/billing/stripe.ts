@@ -63,6 +63,15 @@ export function memberGraceEnd(endIso: string): Date {
   return new Date(Date.UTC(year, month, 1 + MEMBER_GRACE_DAYS))
 }
 
+/** Último dia em que uma adesão que acaba em `endIso` ainda conta: "7 de fevereiro". */
+export const memberLastDay = (endIso: string, options: Intl.DateTimeFormatOptions = {}) =>
+  new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', ...options, timeZone: 'UTC' }).format(memberGraceEnd(endIso).getTime() - 1)
+
+/** Quando acabou a cortesia desta conta, para o pop-up que avisa o streamer (null: não há nada a avisar). */
+export function endedCourtesy(row: StatusRow | null | undefined, now = Date.now()) {
+  return row && courtesyExpired(row, now) ? row.current_period_end ?? null : null
+}
+
 /** É membro com esta subscrição? Adesão ou cortesia ativas, ou acabadas há pouco (até 7 dias depois do fim desse mês). */
 export function isMemberRow(row: StatusRow | null | undefined, now = Date.now()): boolean {
   if (isActive(row, now)) return true

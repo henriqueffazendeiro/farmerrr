@@ -2,11 +2,12 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, CircleCheck } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Container } from '@/components/ui/container'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { getMyCreator, getMyLeaderboard } from '@/lib/db/queries'
-import { billingConfigured, getSubscription, isActive, isMemberRow, memberGraceEnd } from '@/lib/billing/stripe'
-import { openBillingPortal } from '@/lib/billing/actions'
+import { billingConfigured, getSubscription, isActive, isMemberRow, memberLastDay } from '@/lib/billing/stripe'
+import { becomeMemberAction, openBillingPortal } from '@/lib/billing/actions'
 import { checkoutUrl } from '@/lib/billing/checkout'
 
 export const metadata: Metadata = { title: 'Subscrição', robots: { index: false, follow: false } }
@@ -29,7 +30,9 @@ export default async function SubscriptionPage() {
     <div className="flex flex-wrap items-center gap-3 rounded-xs border border-line bg-surface/60 p-6">
       <CircleCheck className="h-5 w-5 text-accent" aria-hidden="true" />
       <span className="font-medium">Membro</span>
-      <span className="text-sm text-fg-muted">Acesso de membro gratuito{subscription.current_period_end ? ` até ${new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Lisbon' }).format(new Date(memberGraceEnd(subscription.current_period_end).getTime() - 1))}` : ''}: não pagas a taxa do farmerrr sobre os prémios.</span>
+      <span className="text-sm text-fg-muted">Acesso de membro gratuito{subscription.current_period_end ? ` até ${memberLastDay(subscription.current_period_end, { year: 'numeric' })}` : ''}: não pagas a taxa do farmerrr sobre os prémios.</span>
+      {/* A cortesia já acabou e só restam os dias para entregar os últimos prémios: já pode aderir. */}
+      {!active && billingConfigured() && <form action={becomeMemberAction} className="sm:ml-auto"><Button type="submit">Tornar-me membro</Button></form>}
     </div>
   </Container>
   if (active && subscription?.stripe_subscription_id) await openBillingPortal()
