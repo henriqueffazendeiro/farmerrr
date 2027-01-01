@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { publicEnv, supabaseConfigured } from '@/lib/config/env'
+import { RESERVED_SLUGS, SLUG_PATTERN } from '@/lib/slug'
 
 /**
  * Renova a sessão do streamer em cada pedido e protege /dashboard.
@@ -12,6 +13,9 @@ export async function middleware(request: NextRequest) {
   if (moved) return moved
 
   if (!supabaseConfigured) return NextResponse.next()
+
+  const shared = sharedPage(request)
+  if (shared) return shared
 
   // Sem cookies do Supabase não há sessão para renovar: as páginas públicas seguem
   // logo, sem criar o cliente (também os crons, os webhooks e os clippers).
@@ -94,6 +98,34 @@ async function myLeaderboardPath(supabase: ReturnType<typeof createServerClient>
     .eq('creator_id', creator.id).order('created_at', { ascending: false }).order('id', { ascending: false })
     .limit(1).maybeSingle()
   return leaderboard?.slug ? `/${leaderboard.slug}` : null
+}
+
+/** Parâmetros que mudam o que o servidor mostra a uma pessoa: esses pedidos nunca usam a cópia partilhada. */
+const PERSONAL_PARAMS = ['criada', 'entrou', 'premios', 'valor', 'embed', 'visao']
+
+/**
+ * Página de um streamer vista por quem não tem sessão nem votou: é igual para todos, por isso a Vercel guarda uma
+ * cópia durante uns minutos e serve-a sem correr a função. Dono, clippers e quem já votou passam ao lado.
+ *
+ * O `publico=1` interno separa essa cópia do endereço normal, e os cookies são retirados do pedido: a página é
+ * gerada sem saber quem a pediu, por isso a cópia nunca pode levar dados de alguém.
+ */
+function sharedPage(request: NextRequest) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null
+  const { pathname, searchParams } = request.nextUrl
+  const slug = pathname.slice(1)
+  if (!SLUG_PATTERN.test(slug) || RESERVED_SLUGS.has(slug)) return null
+  if (PERSONAL_PARAMS.some(name => searchParams.has(name))) return null
+  // Com `publico` escrito à mão também se tiram os cookies: nesse endereço só existe a versão pública.
+  if (!searchParams.has('publico') && request.cookies.getAll().some(({ name }) => name.startsWith('sb-') || name.startsWith('farmerrr_'))) return null
+
+  const headers = new Headers(request.headers)
+  headers.delete('cookie')
+  const url = request.nextUrl.clone()
+  url.searchParams.set('publico', '1')
+  const response = NextResponse.rewrite(url, { request: { headers } })
+  response.headers.set('Vercel-CDN-Cache-Control', 'public, s-maxage=180, stale-while-revalidate=120')
+  return response
 }
 
 /** Domínio antigo de produção: tudo o que lá chega segue para o domínio novo. */

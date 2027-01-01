@@ -32,5 +32,5 @@ export async function GET() {
       views: video.latest_views, likes: video.latest_likes, comments: video.latest_comments, shares: video.latest_shares, url: null,
     })),
   }
-  return NextResponse.json(data, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } })
+  return NextResponse.json(data, { headers: { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600' } })
 }
