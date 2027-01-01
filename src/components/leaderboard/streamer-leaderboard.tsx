@@ -510,7 +510,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
                 const index = podium.indexOf(row)
                 const reward = !prizePeriod ? undefined : rewards.find(r => r.position === index + 1)
                 const prizeText = reward?.amount_cents != null ? money(reward.amount_cents, reward.currency ?? 'EUR') : reward?.amount_hidden ? '' : reward?.label ?? null
-                return <button type="button" onClick={interactive ? () => setSelectedClipper(row) : undefined} {...(interactive ? prefetchClipper(row) : {})} tabIndex={interactive ? undefined : -1} aria-label={`Ver perfil de ${row.displayName}`} aria-haspopup="dialog" key={row.participantId} className={`${ranking.podiumColumn} ${ranking[`podiumPlace${index + 1}`]}`}>
+                return <button key={row.participantId} type="button" onClick={interactive ? () => setSelectedClipper(row) : undefined} {...(interactive ? prefetchClipper(row) : {})} tabIndex={interactive ? undefined : -1} aria-label={`Ver perfil de ${row.displayName}`} aria-haspopup="dialog" className={`${ranking.podiumColumn} ${ranking[`podiumPlace${index + 1}`]}`}>
                   <span className={ranking.podiumRing}>
                   
                     <Portrait src={row.avatarUrl} name={row.displayName} className={ranking.podiumPortrait} />
