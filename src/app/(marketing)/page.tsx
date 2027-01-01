@@ -1,3 +1,4 @@
+import { LiveCompetitions } from '@/components/marketing/live-competitions'
 import { CinemaShowcase } from '@/components/marketing/cinema-showcase'
 import { ClipperShowcase } from '@/components/marketing/clipper-showcase'
 import { EcosystemStrip } from '@/components/marketing/ecosystem-strip'
@@ -15,6 +16,9 @@ import hero from '@/components/marketing/hero.module.css'
 import lines from '@/components/marketing/lines.module.css'
 import { Container } from '@/components/ui/container'
 import { cn } from '@/lib/utils'
+
+/** As competições em andamento são reais: a página volta a ser gerada de 5 em 5 minutos. */
+export const revalidate = 300
 
 export default function LandingPage() {
   return (
@@ -63,6 +67,9 @@ export default function LandingPage() {
 
         {/* ─── Absolute Cinema: as notas das lives ───────────────────────── */}
         <CinemaShowcase />
+
+        {/* ─── Competições reais a decorrer ──────────────────────────────── */}
+        <LiveCompetitions />
 
         {/* ─── Preços ───────────────────────────────────────────────────────── */}
         <section id="precos" className="scroll-mt-20 py-20 sm:py-28">

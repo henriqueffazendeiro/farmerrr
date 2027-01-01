@@ -27,7 +27,8 @@ export function PageNavigation({ children }: { children: ReactNode }) {
   const navigate = (event: MouseEvent<HTMLDivElement>) => {
     if (pathname !== '/' || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     const link = (event.target as Element).closest('a')
-    if (!link || link.hasAttribute('download')) return
+    // data-full-page: links que abrem mesmo a página (ex.: os cartazes das competições), e não a janela por cima.
+    if (!link || link.hasAttribute('download') || link.hasAttribute('data-full-page')) return
     const url = new URL(link.href, window.location.href)
     if (url.origin !== window.location.origin) return
     // Registo, login e dashboard são navegação a sério: dentro de um iframe
