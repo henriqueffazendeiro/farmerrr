@@ -96,7 +96,7 @@ const sections: LegalSection[] = [
       <p>Os dados não são vendidos. São partilhados apenas com os seguintes fornecedores:</p>
       <LegalTable head={['Fornecedor', 'Função']} rows={[
         ['Supabase', 'Base de dados, autenticação e armazenamento'],
-        ['Vercel', 'Alojamento e estatísticas de visitas (sem cookies)'],
+        ['Vercel', 'Alojamento e estatísticas de visitas e de velocidade das páginas (sem cookies)'],
         ['Microsoft (Clarity)', 'Mapas de cliques e gravações anónimas da navegação (sem cookies)'],
         ['Google', 'Login com Google e API do YouTube'],
         ['TikTok, Twitch, Kick', 'Dados das contas e canais ligados'],
@@ -141,7 +141,7 @@ const sections: LegalSection[] = [
     content: <>
       <p>
         São usados apenas cookies estritamente necessários. Não são usados cookies de análise nem de publicidade: as
-        estatísticas de utilização (Vercel Analytics e Microsoft Clarity) funcionam sem cookies.
+        estatísticas de utilização (Vercel Analytics, Vercel Speed Insights e Microsoft Clarity) funcionam sem cookies.
       </p>
       <LegalTable head={['Nome', 'Finalidade', 'Duração']} rows={[
         [<code key="sb">sb-*</code>, 'Sessão do Streamer', 'Até terminar sessão'],

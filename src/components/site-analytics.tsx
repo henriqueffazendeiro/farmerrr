@@ -3,6 +3,7 @@
 import Script from 'next/script'
 import { usePathname } from 'next/navigation'
 import { Analytics } from '@vercel/analytics/next'
+import { SpeedInsights } from '@vercel/speed-insights/next'
 
 // Páginas que correm como fonte de browser no OBS: ficam abertas horas e
 // encheriam as estatísticas e as gravações do Clarity de ruído.
@@ -23,6 +24,16 @@ export function SiteAnalytics() {
   return (
     <>
       <Analytics
+        beforeSend={(event) => {
+          try {
+            return isIgnored(new URL(event.url).pathname) ? null : event
+          } catch {
+            return event
+          }
+        }}
+      />
+      {/* Velocidade das páginas para quem as visita (também sem cookies). */}
+      <SpeedInsights
         beforeSend={(event) => {
           try {
             return isIgnored(new URL(event.url).pathname) ? null : event
