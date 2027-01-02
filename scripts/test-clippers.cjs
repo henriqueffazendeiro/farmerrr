@@ -15,6 +15,7 @@ function load(relative, mocks = {}) {
 const types = load('src/lib/providers/types.ts');
 const period = load('src/lib/period.ts');
 const history = load('src/lib/sync/history.ts', { '@/lib/period': period });
+const cadence = load('src/lib/sync/cadence.ts', {});
 
 test('Since always includes old videos while the monthly ranking keeps its competition bounds', () => {
   const board = { period_mode: 'monthly', timezone: 'Europe/Lisbon', starts_at: '2026-11-01T13:00:00Z', ends_at: '2026-11-30T23:59:00Z' };
@@ -130,7 +131,7 @@ test('Token renewal persists rotated credentials and rejects identity substituti
 test('Scheduler skips old public accounts, resumes imports and only refreshes accounts with due videos', async () => {
   const inserted = [];
   const now = Date.parse('2026-12-29T12:30:00Z');
-  const official = id => ({ id, clipper_profile_id: 'profile', provider_user_id: id, last_discovered_at: new Date(now).toISOString() });
+  const official = id => ({ id, clipper_profile_id: 'profile', created_at: new Date(now).toISOString(), provider_user_id: id, last_discovered_at: new Date(now).toISOString() });
   const rows = [
     { id: 'legacy', clipper_profile_id: 'profile', provider_user_id: 'public:1' },
     { id: 'apify', provider_user_id: 'apify:2' },
@@ -144,10 +145,11 @@ test('Scheduler skips old public accounts, resumes imports and only refreshes ac
     let ids = null;
     const q = { in(key, values) { if (key === 'social_account_id') ids = values; return q; }, insert(rows) { inserted.push(...rows); return q; },
       then(resolve) { return Promise.resolve({ data: ids ? tables[table].filter(r => ids.includes(r.social_account_id)) : tables[table], error: null }).then(resolve); } };
-    for (const name of ['select', 'eq', 'or', 'order', 'limit']) q[name] = () => q;
+    for (const name of ['select', 'eq', 'or', 'gte', 'order', 'limit']) q[name] = () => q;
     return q;
   } };
   const queue = load('src/lib/sync/queue.ts', {
+    '@/lib/sync/cadence': cadence,
     '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/sync/account': { dueVideosFilter: () => '' },
     '@/lib/providers/types': types, '@/lib/providers/registry': { isMockMode: () => false },
   });
@@ -157,6 +159,20 @@ test('Scheduler skips old public accounts, resumes imports and only refreshes ac
   inserted.length = 0;
   assert.equal((await queue.scheduleJobs(now + 5 * 60_000)).enqueued, 1);
   assert.deepEqual(inserted.map(x => x.kind), ['discover']);
+  // Quem está parado espera mais: lido há 3 horas, só volta quem publicou nos últimos 7 dias.
+  const hour = 3_600_000, old = new Date(now - 90 * 24 * hour).toISOString(), read = new Date(now - 3 * hour).toISOString();
+  rows.splice(0, rows.length, { ...official('week'), created_at: old, last_discovered_at: read }, { ...official('asleep'), created_at: old, last_discovered_at: read });
+  tables.videos = [{ social_account_id: 'week', published_at: new Date(now - 4 * 24 * hour).toISOString() }]; tables.sync_jobs = [];
+  inserted.length = 0;
+  await queue.scheduleJobs(now + 5 * 60_000);
+  assert.deepEqual(inserted.map(x => x.social_account_id), ['week']);
+});
+
+test('Accounts are read by activity, and all of them every 30 minutes when the month closes', () => {
+  const day = 86_400_000, at = Date.parse('2027-01-15T12:00:00Z'), minutes = (idle, now = at) => cadence.discoverWaitMs(now - idle * day, now) / 60_000 + 5;
+  assert.deepEqual([0, 1.9, 3, 6.9, 8, 400].map(idle => minutes(idle)), [30, 30, 120, 120, 360, 360]);
+  for (const now of ['2027-01-31T12:00:00Z', '2027-02-01T10:00:00Z']) assert.equal(minutes(400, Date.parse(now)), 30);
+  assert.equal(minutes(400, Date.parse('2027-02-02T12:00:00Z')), 360);
 });
 
 test('Queue recomputes once per batch, isolates failures and retries when the recompute fails', async () => {
@@ -175,6 +191,7 @@ test('Queue recomputes once per batch, isolates failures and retries when the re
   } };
   const queue = load('src/lib/sync/queue.ts', {
     '@/lib/supabase/admin': { createAdminClient: () => db }, '@/lib/providers/types': types, '@/lib/providers/registry': {},
+    '@/lib/sync/cadence': cadence,
     '@/lib/sync/account': { dueVideosFilter: () => '',
       syncAccount: async (id, _kind, options) => { assert.equal(options.recompute, false); if (id === 'acc-b') throw new Error('falhou'); return { discovered: 1, refreshed: 2, removed: 0 }; },
       recomputeForAccounts: async ids => { recomputed.push(ids); if (broken) throw { message: 'ranking' }; } },

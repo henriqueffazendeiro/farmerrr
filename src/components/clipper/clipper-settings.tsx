@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { after } from 'next/server'
 import { Mail } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -6,6 +7,7 @@ import { DiscordIcon, TikTokIcon } from '@/components/ui/discord-icon'
 import { clipperSignOutAction } from '@/lib/clippers/actions'
 import { getClipperMembership } from '@/lib/clippers/session'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { syncOnVisit } from '@/lib/sync/on-visit'
 import { ClipperPrizesView, prizeNotices } from '@/components/prizes/clipper-prizes'
 import { prizesConfigured } from '@/lib/prizes/payments'
 import { clipperPrizes, payoutAccount, type ClipperPrize } from '@/lib/prizes/payouts'
@@ -93,6 +95,7 @@ export async function clipperSettingsData(slug: string): Promise<ClipperSettings
   if (!member) return null
   const { participant, account } = member
   const profileId = participant.clipper_profile_id
+  if (participant.status === 'active') after(() => syncOnVisit(profileId).catch(error => console.error('[sync on visit]', error instanceof Error ? error.message : error)))
   const [{ data: profile }, { data: social }, [prizes, payout]] = await Promise.all([
     createAdminClient().from('clipper_profiles').select('display_name,avatar_url,discord,email').eq('id', profileId).maybeSingle(),
     createAdminClient().from('social_accounts').select('avatar_url').eq('clipper_profile_id', profileId).eq('provider', 'tiktok').maybeSingle(),

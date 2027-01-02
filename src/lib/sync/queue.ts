@@ -5,14 +5,9 @@ import { dueVideosFilter, recomputeForAccounts, syncAccount } from '@/lib/sync/a
 import { ProviderError } from '@/lib/providers/types'
 import type { SyncJob, SyncJobKind } from '@/lib/db/types'
 import { isMockMode } from '@/lib/providers/registry'
+import { ACTIVITY_WINDOW_MS, discoverWaitMs, SHORTEST_WAIT_MS } from '@/lib/sync/cadence'
 
 const MAX_ATTEMPTS = 5
-
-/**
- * De quanto em quanto tempo se procura clips novos em cada conta: na prática 30 minutos. O agendador corre de 5 em 5
- * e a hora da última leitura é a do fim do trabalho, por isso a margem de 5 minutos.
- */
-const DISCOVER_EVERY_MINUTES = 25
 
 /** Depois disto não se começa outra conta: a função tem 300 s para acabar tudo. */
 const BATCH_BUDGET_MS = 180_000
@@ -151,13 +146,33 @@ export async function scheduleJobs(now = Date.now()): Promise<ScheduleReport> {
   // Primeiro as contas que já estão na altura: quase sempre não há nenhuma e acaba-se numa só leitura.
   let dueAccounts = admin
     .from('social_accounts')
-    .select('id, clipper_profile_id, provider_user_id, discovery_cursor, last_discovered_at')
+    .select('id, clipper_profile_id, provider_user_id, discovery_cursor, last_discovered_at, created_at')
     .eq('status', 'connected')
   if (!refreshTurn) dueAccounts = dueAccounts.or(['discovery_cursor.not.is.null', 'last_discovered_at.is.null',
-    `last_discovered_at.lte.${new Date(now - DISCOVER_EVERY_MINUTES * 60_000).toISOString()}`].join(','))
+    `last_discovered_at.lte.${new Date(now - SHORTEST_WAIT_MS).toISOString()}`].join(','))
   const { data: candidates, error: candidatesError } = await dueAccounts
   if (candidatesError) throw candidatesError
   if (!candidates || candidates.length === 0) return { accounts: 0, enqueued: 0 }
+
+  // Destas, as que já esperaram o tempo delas: quem está parado lê-se menos vezes (ver cadence.ts).
+  const { data: recent, error: recentError } = await admin.from('videos').select('social_account_id, published_at')
+    .in('social_account_id', candidates.map((account) => account.id))
+    .gte('published_at', new Date(now - ACTIVITY_WINDOW_MS).toISOString())
+    .order('published_at', { ascending: false }).limit(1000)
+  if (recentError) throw recentError
+  const lastClip = new Map<string, number>()
+  for (const video of recent ?? []) if (!lastClip.has(video.social_account_id)) lastClip.set(video.social_account_id, Date.parse(video.published_at))
+  // Lista cortada no limite: o último clip de quem falta é, no máximo, tão recente como o mais antigo da lista.
+  const unknown = recent && recent.length >= 1000 ? Date.parse(recent[recent.length - 1].published_at) : 0
+  const discoverDue = new Set<string>()
+  const active = new Set<string>()
+  for (const account of candidates) {
+    const wait = discoverWaitMs(Math.max(lastClip.get(account.id) ?? unknown, Date.parse(account.created_at)), now)
+    if (wait === SHORTEST_WAIT_MS) active.add(account.id)
+    if (account.discovery_cursor || !account.last_discovered_at || now - Date.parse(account.last_discovered_at) >= wait) discoverDue.add(account.id)
+  }
+  const inTurn = candidates.filter((account) => discoverDue.has(account.id) || (refreshTurn && active.has(account.id)))
+  if (inTurn.length === 0) return { accounts: 0, enqueued: 0 }
 
   const { data: activeBoards } = await admin
     .from('leaderboards')
@@ -176,7 +191,7 @@ export async function scheduleJobs(now = Date.now()): Promise<ScheduleReport> {
     )
 
   const profileIds = new Set((participants ?? []).map((p) => p.clipper_profile_id))
-  const accounts = candidates.filter((account) => profileIds.has(account.clipper_profile_id))
+  const accounts = inTurn.filter((account) => profileIds.has(account.clipper_profile_id))
   if (accounts.length === 0) return { accounts: 0, enqueued: 0 }
 
   const eligible = accounts.filter((account) => !/^(public|apify):/.test(account.provider_user_id)
@@ -195,16 +210,12 @@ export async function scheduleJobs(now = Date.now()): Promise<ScheduleReport> {
   const ready = eligible.filter((account) => !failed.has(account.id))
   if (ready.length === 0) return { accounts: accounts.length, enqueued: 0 }
 
-  // Descoberta de clips novos: de 30 em 30 minutos (o agendador corre de 5 em 5).
   const wanted: { social_account_id: string; kind: SyncJobKind; priority: number }[] = ready
-    .filter((account) => {
-      const last = account.last_discovered_at ? new Date(account.last_discovered_at).getTime() : 0
-      return account.discovery_cursor || (now - last) / 60_000 >= DISCOVER_EVERY_MINUTES
-    })
+    .filter((account) => discoverDue.has(account.id))
     .map((account) => ({ social_account_id: account.id, kind: 'discover', priority: 50 }))
 
-  // Atualização de métricas: de 30 em 30 minutos, e só nas contas com vídeos
-  // por atualizar. O que não couber nas 1000 linhas fica para a volta seguinte.
+  // Atualização de métricas: de 30 em 30 minutos, e só nas contas ativas (ou
+  // que vão ser lidas agora) com vídeos por atualizar. O que não couber nas 1000 linhas fica para a volta seguinte.
   if (refreshTurn) {
     const { data: due, error: dueError } = await admin.from('videos').select('social_account_id')
       .in('social_account_id', ready.map((account) => account.id)).eq('is_deleted', false)
