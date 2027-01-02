@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardBody } from '@/components/ui/card'
 import { getOwnedLeaderboard } from '@/lib/db/queries'
 import { getVideos } from '@/lib/db/board'
+import { createClient } from '@/lib/supabase/server'
 import { currentPeriodKey } from '@/lib/period'
 import { fullNumber, shortDate } from '@/lib/format'
 import { excludeVideoAction, includeVideoAction } from '@/lib/leaderboards/admin-actions'
@@ -16,11 +17,18 @@ export default async function VideosPage({ params }: { params: Promise<{ id: str
   const leaderboard = await getOwnedLeaderboard(id)
   if (!leaderboard) notFound()
 
-  const videos = await getVideos(leaderboard, {
+  // Os clips eliminados à mão são para sempre: não aparecem. Ficam só os que a verificação automática deixou de fora.
+  const supabase = await createClient()
+  const { data: eliminated, error } = await supabase.from('video_exclusions').select('video_id')
+    .eq('leaderboard_id', id).not('excluded_by', 'is', null)
+  if (error) throw error
+  const eliminatedIds = new Set((eliminated ?? []).map((row) => row.video_id))
+
+  const videos = (await getVideos(leaderboard, {
     periodKey: currentPeriodKey(leaderboard),
     limit: 200,
     includeExcluded: true,
-  })
+  })).filter((video) => !eliminatedIds.has(video.id))
 
   if (videos.length === 0) {
     return (
@@ -96,7 +104,7 @@ export default async function VideosPage({ params }: { params: Promise<{ id: str
                       ) : (
                         <>
                           <EyeOff className="h-3.5 w-3.5" strokeWidth={2} />
-                          Excluir
+                          Eliminar
                         </>
                       )}
                     </Button>

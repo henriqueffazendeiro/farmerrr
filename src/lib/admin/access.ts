@@ -8,9 +8,11 @@ import { getCurrentUser } from '@/lib/supabase/server'
  */
 const ADMIN_USER_IDS: ReadonlySet<string> = new Set(['1ce4fa50-9f20-4970-88f1-22e20590a4b7'])
 
+export const isAdminUser = (user: { id: string } | null) => user != null && ADMIN_USER_IDS.has(user.id)
+
 /** Todos os outros, com ou sem sessão, veem o mesmo 404 de uma página que não existe. */
 export async function requireAdmin() {
   const user = await getCurrentUser()
-  if (!user || !ADMIN_USER_IDS.has(user.id)) notFound()
+  if (!user || !isAdminUser(user)) notFound()
   return user
 }

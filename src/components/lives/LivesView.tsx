@@ -117,7 +117,7 @@ function GridTooltip({ tooltip }: { tooltip: Tooltip | null }) {
   </div>
 }
 
-export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon', clips }: { demo: boolean; initialLives?: Live[]; timezone?: string; clips?: LiveClip[] }) {
+export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon', clips, removedClips, onRemoveClip }: { demo: boolean; initialLives?: Live[]; timezone?: string; clips?: LiveClip[]; removedClips?: ReadonlySet<string>; /** Só para quem gere a competição. */ onRemoveClip?: (clip: LiveClip) => void }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const today = demo ? '2026-09-17' : new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
@@ -249,7 +249,7 @@ export function LivesView({ demo, initialLives = [], timezone = 'Europe/Lisbon',
         </div>
       </div>
     </div>
-    <LiveClips live={live} lives={lives} month={month} today={today} clips={demo ? undefined : clips} />
+    <LiveClips live={live} lives={lives} month={month} today={today} clips={demo ? undefined : clips} removed={removedClips} onRemove={onRemoveClip} />
     <GridTooltip tooltip={tooltip} />
   </section>
 }

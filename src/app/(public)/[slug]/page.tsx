@@ -7,6 +7,7 @@ import { PREVIEW_MEMBER_SLUGS, SANDBOX_MANUAL_CLIPS, SANDBOX_SLUG } from '@/lib/
 import { withPerformance } from '@/components/lives/scale'
 import { availablePeriods, currentPeriodEnd, currentPeriodKey, upcomingStart, WEEK_PERIOD } from '@/lib/period'
 import { getCreatorLives, getCreatorPlatform } from '@/lib/streams/data'
+import { isAdminUser } from '@/lib/admin/access'
 import { getCurrentUser } from '@/lib/supabase/server'
 import { SettingsContent } from '@/components/dashboard/settings-content'
 import { joinFormProps } from '@/components/leaderboard/join-content'
@@ -86,6 +87,8 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     demo ? Promise.resolve(null) : getCreatorPlatform(leaderboard.creator_id),
   ])
   const isOwner = sandbox || settingsContent !== undefined
+  // Eliminar clips da competição: o dono e o administrador do site (em qualquer página).
+  const canModerate = isOwner || isAdminUser(await userPromise)
   const { clippers, totals } = datasets[periodKey]
   const baseLives = demoPage ? sandboxLives(leaderboard) : storedLives
   // Demo: lives inventadas até ontem, já com a nota feita.
@@ -119,7 +122,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   const courtesyEnded = criada !== '1' && !premios ? await courtesyPromise : null
   const showPrizeReady = !banned && availableCents > 0 && !premios && entrou !== '1'
   return <><StreamerLeaderboard leaderboard={leaderboard} creator={creator} datasets={datasets} join={joinFormProps(leaderboard)} member={member || feeFreePeriod(currentPeriodKey(leaderboard))}
-    isOwner={isOwner} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={upcomingStart(leaderboard) ?? currentPeriodEnd(leaderboard)} notStarted={upcomingStart(leaderboard) != null}
+    isOwner={isOwner} canModerate={canModerate} settingsContent={settingsContent} prizeDue={prizeDue} prizeNext={prizeNext} clockTarget={upcomingStart(leaderboard) ?? currentPeriodEnd(leaderboard)} notStarted={upcomingStart(leaderboard) != null}
     clipperSettings={clipperData && !banned ? <ClipperSettingsView data={clipperData} showPrizes={false} showSignOut={false} /> : undefined}
     embedded={embed === '1'} signedIn={signedIn} verified={member || sandbox || PREVIEW_MEMBER_SLUGS.includes(leaderboard.slug)} clipperParticipantId={clipperData?.participantId}
     paidContent={isOwner ? <StreamerPaidView months={paidMonths} /> : undefined}

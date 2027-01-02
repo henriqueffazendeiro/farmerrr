@@ -7,7 +7,7 @@ import type { Live } from './scale'
 import { topClipsForLive, type LiveClip } from './live-clips'
 import styles from './live-clips.module.css'
 import { ClipCard } from './clip-card'
-import { TikTokPlayer } from '@/components/leaderboard/tiktok-player'
+import { clipAfter, TikTokPlayer } from '@/components/leaderboard/tiktok-player'
 
 function ClipPreview({ clip, onClose }: { clip: LiveClip; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -76,7 +76,7 @@ function useTwoRows(resetKey: string) {
 /** Cartões desenhados no servidor: as 2 filas visíveis (4 colunas) e uma de folga. Os outros juntam-se no browser. */
 const SERVER_CARDS = 12
 
-export function LiveClips({ live, lives, month, today, clips: tracked }: { live?: Live; lives: Live[]; month: string; today: string; clips?: LiveClip[] }) {
+export function LiveClips({ live, lives, month, today, clips: tracked, removed, onRemove }: { live?: Live; lives: Live[]; month: string; today: string; clips?: LiveClip[]; /** Clips acabados de eliminar. */ removed?: ReadonlySet<string>; onRemove?: (clip: LiveClip) => void }) {
   const [selectedClip, setSelectedClip] = useState<LiveClip | null>(null)
   const [chosen, setChosen] = useState<Period | null>(null)
   const [mounted, setMounted] = useState(false)
@@ -95,7 +95,10 @@ export function LiveClips({ live, lives, month, today, clips: tracked }: { live?
   const period: Period = chosen ?? initial
   const setPeriod = (value: Period) => setChosen(value)
   const selectionKey = `${period}:${month}:${weekStart}:${live?.date ?? ''}`
-  const clips = clipsFor(period)
+  const allClips = clipsFor(period)
+  const clips = allClips.filter(clip => !removed?.has(clip.id))
+  // Eliminado: passa ao clip seguinte (ou ao anterior, se era o último). Sem mais nenhum, o vídeo fecha.
+  if (selectedClip && removed?.has(selectedClip.id)) setSelectedClip(clipAfter(allClips.filter(clip => clip.url || clip.providerVideoId), selectedClip.id, removed))
   const playableClips = clips.filter(clip => clip.url || clip.providerVideoId)
   const selectedIndex = selectedClip ? playableClips.findIndex(clip => clip.id === selectedClip.id) : -1
   const rows = useTwoRows(`${selectionKey}:${clips.length}`)
@@ -111,7 +114,7 @@ export function LiveClips({ live, lives, month, today, clips: tracked }: { live?
       {(mounted ? clips : clips.slice(0, SERVER_CARDS)).map((clip, index) => <ClipCard key={clip.id} clip={clip} top={index === 0} onPlay={() => setSelectedClip(clip)} />)}
     </div></div> : <p className={styles.empty}>Ainda não há clips {labels[period]}.</p>}
     {selectedClip && (selectedClip.url || selectedClip.providerVideoId
-      ? <TikTokPlayer video={{ provider_video_id: selectedClip.providerVideoId, url: selectedClip.url, caption: selectedClip.title }} onClose={() => setSelectedClip(null)}
+      ? <TikTokPlayer video={{ provider_video_id: selectedClip.providerVideoId, url: selectedClip.url, caption: selectedClip.title, poster: selectedClip.thumbnail }} onRemove={onRemove && (() => onRemove(selectedClip))} onClose={() => setSelectedClip(null)}
         onPrevious={selectedIndex > 0 ? () => setSelectedClip(playableClips[selectedIndex - 1]) : undefined}
         onNext={selectedIndex >= 0 && selectedIndex < playableClips.length - 1 ? () => setSelectedClip(playableClips[selectedIndex + 1]) : undefined} />
       : <ClipPreview clip={selectedClip} onClose={() => setSelectedClip(null)} />)}

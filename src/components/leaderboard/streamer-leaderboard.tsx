@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useId, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { LivesView } from '@/components/lives/LivesView'
@@ -30,7 +31,10 @@ import { ClipperDialog } from './clipper-dialog'
 import { BanClipperDialog } from './ban-clipper-dialog'
 import { SettingsDrawer } from '@/components/dashboard/settings-drawer'
 import type { JoinFormProps } from './join-form'
-import { loadClipperDetails } from './clipper-details-cache'
+import { ExcludeClipDialog, type ClipTarget } from './exclude-clip-dialog'
+import { disintegratePlayer } from './disintegrate'
+import { captureClipCards } from './clip-grid-transition'
+import { forgetClipperDetails, loadClipperDetails } from './clipper-details-cache'
 import { InsightsDrawer, loadInsights } from './insights-drawer'
 import { DEMO_BLOCKED, DemoSandbox, type DemoEdits } from './demo-sandbox'
 import { Toast } from '@/components/ui/toast'
@@ -58,6 +62,8 @@ type Props = {
   /** Plataforma onde o streamer faz lives (ícone ao lado do estado). */
   platform?: 'twitch' | 'youtube' | 'kick'
   isOwner?: boolean
+  /** Pode eliminar clips da competição: o dono e o administrador do site. */
+  canModerate?: boolean
   settingsContent?: ReactNode
   lives?: Live[]
   /** Clips reais dos clippers, para o mural por baixo do Absolute Cinema. */
@@ -254,7 +260,7 @@ function CompetitionClock({ target, label, onEnd }: { target: string; label?: st
   </div>
 }
 
-export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, notStarted = false, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, manualClips, paidContent, earningsContent, withdrawContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false, clipperParticipantId, verified = false }: Props) {
+export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, clippers: serverClippers, totals: serverTotals, rewards: serverRewards, periods, periodKey: serverPeriodKey, demo, isLive, platform = 'youtube', isOwner = false, canModerate = false, member = false, settingsContent, lives = [], clips = [], prizeDue, prizeNext, clockTarget, notStarted = false, clipperSettings, settingsOpen: openSettingsFirst = false, sandbox = false, manualClips, paidContent, earningsContent, withdrawContent, earningsOpen: openEarningsFirst = false, embedded: embeddedFromUrl = false, signedIn = false, clipperParticipantId, verified = false }: Props) {
   // ?embed=1 só vem na primeira visita; ao trocar de separador sai do endereço, por isso confirma-se também se está dentro de uma janela (iframe).
   const [embedded, setEmbedded] = useState(embeddedFromUrl)
   useLayoutEffect(() => { if (window.self !== window.top) setEmbedded(true) }, [])
@@ -303,6 +309,31 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const [insightsOpen, setInsightsOpen] = useState(false)
   const [selectedClipper, setSelectedClipper] = useState<ClipperRow | null>(null)
   const [banTarget, setBanTarget] = useState<ClipperRow | null>(null)
+  const [clipTarget, setClipTarget] = useState<ClipTarget | null>(null)
+  // Saem logo do ecrã; os totais chegam com o router.refresh().
+  const [removedClips, setRemovedClips] = useState<ReadonlySet<string>>(() => new Set())
+  const [clipsVersion, setClipsVersion] = useState(0)
+  const moderate = canModerate && (!demo || sandbox)
+  const clipRemoved = (id: string) => {
+    setRemovedClips(current => new Set(current).add(id))
+    if (sandbox) return
+    forgetClipperDetails()
+    setClipsVersion(value => value + 1)
+    router.refresh()
+  }
+  // O clip desfaz-se em partículas; quase no fim, sai das listas e surge o seguinte.
+  const dissolveClip = (clip: ClipTarget) => {
+    setClipTarget(null)
+    let swapped = false
+    const swap = () => {
+      if (swapped) return
+      swapped = true
+      const animateCards = captureClipCards(clip.id)
+      flushSync(() => clipRemoved(clip.id))
+      animateCards()
+    }
+    void disintegratePlayer(clip.thumbnail, swap).catch(() => {}).finally(swap)
+  }
   const isActive = lb.status === 'active'
   const name = lb.name
   const liveStatus = isLive ?? (demo ? false : undefined)
@@ -417,7 +448,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   // Só quando o rato pára num clipper (ou ao carregar): passar por cima da tabela pedia o perfil de todos ao servidor.
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(hoverTimer.current), [])
-  const loadClipper = (row: ClipperRow) => { clearTimeout(hoverTimer.current); loadClipperDetails(lb.slug, row.participantId, periodKey).catch(() => {}) }
+  const loadClipper = (row: ClipperRow) => { clearTimeout(hoverTimer.current); loadClipperDetails(lb.slug, row.participantId, periodKey, moderate && !sandbox).catch(() => {}) }
   const prefetchClipper = (row: ClipperRow) => ({
     onPointerEnter: (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return
@@ -790,7 +821,8 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
           </div>
         </section>
 
-        <LivesView demo={demo} initialLives={lives} timezone={lb.timezone} clips={clips} />
+        <LivesView demo={demo} initialLives={lives} timezone={lb.timezone} clips={clips} removedClips={removedClips}
+          onRemoveClip={moderate ? clip => setClipTarget({ id: clip.id, title: clip.title, author: clip.authorName, publishedAt: clip.publishedAt, thumbnail: clip.thumbnail }) : undefined} />
       </div>}
 
       <footer className={styles.siteFooter}>
@@ -800,7 +832,12 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
 
     {insightsOpen && isOwner && <InsightsDrawer key={insightsPeriod} slug={lb.slug} periodKey={insightsPeriod} onClose={() => setInsightsOpen(false)} />}
     {selectedClipper && <ClipperDialog key={`${selectedClipper.participantId}-${periodKey}`} clipper={selectedClipper} slug={lb.slug} periodKey={periodKey} onClose={() => setSelectedClipper(null)}
-      onBan={isOwner && (!demo || sandbox) ? () => { setBanTarget(selectedClipper); setSelectedClipper(null) } : undefined} />}
+      onBan={isOwner && (!demo || sandbox) ? () => { setBanTarget(selectedClipper); setSelectedClipper(null) } : undefined}
+      moderation={moderate ? { removed: removedClips, version: clipsVersion, local: sandbox,
+        onRemove: video => setClipTarget({ id: video.id, title: video.caption ?? 'Clip sem título', author: selectedClipper.displayName, publishedAt: video.published_at, thumbnail: video.thumbnail_url }) } : undefined} />}
+    {clipTarget && <ExcludeClipDialog key={clipTarget.id} leaderboardId={lb.id} clip={clipTarget} local={sandbox} onClose={() => setClipTarget(null)}
+      closedMonth={/^\d{4}-\d{2}$/.test(currentPeriod) && clipTarget.publishedAt.slice(0, 7) < currentPeriod}
+      onExcluded={() => dissolveClip(clipTarget)} />}
     {banTarget && <BanClipperDialog key={banTarget.participantId} leaderboardId={lb.id} participantId={banTarget.participantId} name={banTarget.displayName} onClose={() => setBanTarget(null)}
       onConfirm={sandbox ? () => setDemoBanned(current => new Set(current).add(banTarget.participantId)) : undefined} />}
   </div>

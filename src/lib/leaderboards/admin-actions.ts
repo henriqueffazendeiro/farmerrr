@@ -106,6 +106,7 @@ export async function excludeVideoAction(formData: FormData) {
   await refresh(leaderboardId)
 }
 
+/** Volta a incluir um clip que a verificação automática deixou de fora. Os eliminados à mão (excluded_by) são para sempre. */
 export async function includeVideoAction(formData: FormData) {
   const leaderboardId = String(formData.get('leaderboardId') ?? '')
   const videoId = String(formData.get('videoId') ?? '')
@@ -118,6 +119,7 @@ export async function includeVideoAction(formData: FormData) {
     .delete()
     .eq('leaderboard_id', leaderboardId)
     .eq('video_id', videoId)
+    .is('excluded_by', null)
 
   await refresh(leaderboardId)
 }

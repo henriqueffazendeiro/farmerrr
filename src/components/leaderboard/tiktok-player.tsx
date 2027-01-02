@@ -1,16 +1,24 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronUp, ChevronDown, X } from 'lucide-react'
+import { ChevronUp, ChevronDown, Trash2, X } from 'lucide-react'
 import styles from './tiktok-player.module.css'
 
-type PlayerVideo = { provider_video_id?: string; url: string | null; caption: string | null }
+type PlayerVideo = { provider_video_id?: string; url: string | null; caption: string | null; /** Capa, à vista enquanto o vídeo carrega. */ poster?: string | null }
+
+/** O clip a mostrar depois de eliminar o que está aberto: o seguinte da lista ou, se era o último, o anterior. */
+export function clipAfter<T extends { id: string }>(clips: T[], id: string, removed: ReadonlySet<string>): T | null {
+  const index = clips.findIndex(clip => clip.id === id)
+  if (index < 0) return null
+  const left = (clip: T) => !removed.has(clip.id)
+  return clips.slice(index + 1).find(left) ?? clips.slice(0, index).reverse().find(left) ?? null
+}
 
 /**
  * Leitor do TikTok. Normalmente é um pop-up por cima de tudo. Com `docked` (dentro de uma aba lateral, em ecrãs largos)
  * fica encostado à esquerda da aba, ao mesmo nível: dá para continuar a mexer na aba com o vídeo aberto.
  */
-export function TikTokPlayer({ video, onClose, onPrevious, onNext, docked: dock = false }: { video: PlayerVideo; onClose: () => void; onPrevious?: () => void; onNext?: () => void; docked?: boolean }) {
+export function TikTokPlayer({ video, onClose, onPrevious, onNext, onRemove, docked: dock = false }: { video: PlayerVideo; onClose: () => void; onPrevious?: () => void; onNext?: () => void; /** Só para quem gere a competição: eliminar este clip da competição. */ onRemove?: () => void; docked?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   // Ao lado da aba só quando há espaço; no telemóvel a aba ocupa o ecrã todo e o vídeo abre por cima, como sempre.
   const [docked] = useState(() => dock && window.matchMedia('(min-width: 1024px)').matches)
@@ -18,6 +26,7 @@ export function TikTokPlayer({ video, onClose, onPrevious, onNext, docked: dock 
   // Vídeos inventados da página de demonstração: não há TikTok para mostrar.
   const isDemo = /^(demo|ficticio)-/.test(video.provider_video_id ?? '')
   const externalUrl = isDemo ? null : video.url ?? (videoId ? `https://www.tiktok.com/@_/video/${videoId}` : null)
+  const dockedPanel = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
 
   // O leitor do TikTok arranca sem som. Abre-se sempre com um clique, por isso pedimos-lhe o som quando fica
@@ -56,6 +65,8 @@ export function TikTokPlayer({ video, onClose, onPrevious, onNext, docked: dock 
     if (!docked) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      // Com um pop-up aberto por cima (eliminar clip), o Esc é dele.
+      if (event.target instanceof Element && event.target.closest('dialog') && event.target.closest('dialog') !== dockedPanel.current?.closest('dialog')) return
       event.preventDefault()
       event.stopPropagation()
       onClose()
@@ -64,8 +75,9 @@ export function TikTokPlayer({ video, onClose, onPrevious, onNext, docked: dock 
     return () => window.removeEventListener('keydown', onKey, true)
   }, [docked, onClose])
 
-  const content = <div className={styles.content}>
-    <div className={styles.videoFrame}>
+  const content = <div className={styles.content} data-removable={onRemove ? true : undefined}>
+    {onRemove && <button type="button" className={`${styles.control} ${styles.remove} press`} onClick={onRemove} aria-label="Eliminar clip" title="Eliminar clip" aria-haspopup="dialog"><Trash2 size={18} /></button>}
+    <div className={styles.videoFrame} data-player-frame data-poster={video.poster ? true : undefined} style={video.poster ? { backgroundImage: `url(${JSON.stringify(video.poster)})` } : undefined}>
     {isDemo ? <div className={styles.demo}><strong>Isto é um demo</strong><span>Numa página real, o TikTok do clipper aparece aqui.</span></div>
       : videoId ? <iframe ref={frame} key={videoId} className={styles.player}
       src={`https://www.tiktok.com/player/v1/${videoId}?autoplay=1&rel=0`}
@@ -84,7 +96,7 @@ export function TikTokPlayer({ video, onClose, onPrevious, onNext, docked: dock 
     </div>
   </div>
 
-  if (docked) return <div className={styles.docked} data-docked-player role="region" aria-label="Vídeo do TikTok" onClick={event => event.stopPropagation()}>{content}</div>
+  if (docked) return <div ref={dockedPanel} className={styles.docked} data-docked-player data-removable={onRemove ? true : undefined} role="region" aria-label="Vídeo do TikTok" onClick={event => event.stopPropagation()}>{content}</div>
 
   return <dialog ref={dialog} className={styles.dialog} aria-label="Vídeo do TikTok"
     onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose() }}
