@@ -6,6 +6,9 @@ export const RESERVED_SLUGS = new Set([
   'favicon', 'robots', 'sitemap', 'farmerrr', 'suporte', 'ajuda', 'blog',
 ])
 
+/** A página de demonstração, aberta a todos. */
+export const SANDBOX_SLUG = 'streamer-demo'
+
 export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 
 /** "Luís Ferreira" → "luis-ferreira" */

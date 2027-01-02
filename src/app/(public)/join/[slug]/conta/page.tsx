@@ -16,7 +16,7 @@ export default async function ClipperAccount({ params, searchParams }: {
   const data = await clipperSettingsData(slug)
   if (!data) redirect(`/join/${encodeURIComponent(slug)}`)
   return <main className="mx-auto max-w-lg px-5 py-16">
-    <AutoRefresh seconds={30} />
+    <AutoRefresh seconds={120} />
     <h1 className="mb-10 text-2xl font-semibold tracking-tight sm:text-3xl">Definições</h1>
     {isMockMode() && <p className="mb-6 text-sm text-gold">Demonstração: esta conta e os vídeos são simulados.</p>}
     <ClipperSettingsView data={data} premios={premios} />

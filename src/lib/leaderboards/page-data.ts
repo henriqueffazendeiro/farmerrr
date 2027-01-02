@@ -6,8 +6,8 @@ import { ALL_TIME, upcomingStart, WEEK_PERIOD } from '@/lib/period'
 import { remember } from '@/lib/supabase/public-reader'
 import { getClippers, getLeaderboardTotals, getVideos, getWeek } from './public-data'
 
-/** Os números só mudam com a sincronização (de 10 em 10 minutos): não vale a pena refazer as contas em cada visita. */
-const TTL_MS = 2 * 60_000
+/** Os números só mudam com a sincronização (de 30 em 30 minutos): não vale a pena refazer as contas em cada visita. */
+const TTL_MS = 5 * 60_000
 
 /** Totais somados dos vídeos, quando ainda não há ranking (a competição não começou). */
 function videoTotals(videos: Awaited<ReturnType<typeof getVideos>>) {
@@ -82,7 +82,7 @@ type Options = {
   demo: boolean
   /** A streamer-demo. */
   demoPage: boolean
-  /** Ler sempre da base de dados: contas com sessão (o dono tem de ver logo o que mudou) e quem acabou de se inscrever. */
+  /** Ler sempre da base de dados: o dono e o administrador (têm de ver logo o que mudou) e quem acabou de se inscrever. */
   fresh: boolean
 }
 

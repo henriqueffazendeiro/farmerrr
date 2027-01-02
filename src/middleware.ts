@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { publicEnv, supabaseConfigured } from '@/lib/config/env'
-import { RESERVED_SLUGS, SLUG_PATTERN } from '@/lib/slug'
+import { RESERVED_SLUGS, SANDBOX_SLUG, SLUG_PATTERN } from '@/lib/slug'
 
 /**
  * Renova a sessão do streamer em cada pedido e protege /dashboard.
@@ -101,7 +101,7 @@ async function myLeaderboardPath(supabase: ReturnType<typeof createServerClient>
 }
 
 /** Parâmetros que mudam o que o servidor mostra a uma pessoa: esses pedidos nunca usam a cópia partilhada. */
-const PERSONAL_PARAMS = ['criada', 'entrou', 'premios', 'valor', 'embed', 'visao']
+const PERSONAL_PARAMS = ['criada', 'entrou', 'premios', 'valor', 'visao']
 
 /**
  * Página de um streamer vista por quem não tem sessão nem votou: é igual para todos, por isso a Vercel guarda uma
@@ -117,7 +117,8 @@ function sharedPage(request: NextRequest) {
   if (!SLUG_PATTERN.test(slug) || RESERVED_SLUGS.has(slug)) return null
   if (PERSONAL_PARAMS.some(name => searchParams.has(name))) return null
   // Com `publico` escrito à mão também se tiram os cookies: nesse endereço só existe a versão pública.
-  if (!searchParams.has('publico') && /sb-|farmerrr_/.test(request.headers.get('cookie') ?? '')) return null
+  // A demonstração não depende de quem a vê: partilha-se também com quem tem sessão (é ela que aparece na página inicial).
+  if (slug !== SANDBOX_SLUG && !searchParams.has('publico') && /sb-|farmerrr_/.test(request.headers.get('cookie') ?? '')) return null
 
   const headers = new Headers(request.headers)
   headers.delete('cookie')
@@ -158,8 +159,8 @@ function withCookies(redirect: NextResponse, from: NextResponse) {
 export const config = {
   matcher: [
     /*
-     * Tudo menos ficheiros estáticos e imagens.
+     * Tudo menos ficheiros estáticos, imagens, crons e webhooks (não têm sessão para renovar).
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    '/((?!_next/static|_next/image|_vercel/|api/cron/|api/webhooks/|api/demo|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
 }

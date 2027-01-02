@@ -76,8 +76,10 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
     settings !== undefined && user ? endedCourtesy(await getSubscription(user.id)) : null)
     .catch(error => { console.error('[courtesy ended]', error instanceof Error ? error.message : error); return null })
   const livesPromise = demo || demoPage ? Promise.resolve([]) : getCreatorLives(leaderboard.creator_id, leaderboard.timezone)
-  const dataPromise = Promise.all([livesPromise, userPromise]).then(([stored, user]) => getPageData(leaderboard, {
-    periods, lives: demoPage ? sandboxLives(leaderboard) : stored, demo, demoPage, fresh: user != null || entrou === '1' }))
+  // Só quem gere a página precisa de ver logo o que mudou; os outros, com ou sem sessão, partilham os mesmos dados uns minutos.
+  const dataPromise = Promise.all([livesPromise, userPromise, creatorPromise]).then(([stored, user, owner]) => getPageData(leaderboard, {
+    periods, lives: demoPage ? sandboxLives(leaderboard) : stored, demo, demoPage,
+    fresh: entrou === '1' || isAdminUser(user) || (user != null && user.id === owner?.owner_id) }))
   // Membro: sem a taxa do farmerrr (muda o valor que cada lugar recebe).
   const memberPromise = demo || sandbox ? Promise.resolve(false) : creatorIsMember(leaderboard.creator_id)
   const [creator, { datasets, clips, byLiveDate }, rewards, storedLives, settingsContent, member, [prizeDue, prizeNext], clipperData, connectedPlatform] = await Promise.all([
@@ -94,7 +96,7 @@ export default async function PublicLeaderboardPage({ params, searchParams }: Pr
   // Demo: lives inventadas até ontem, já com a nota feita.
   const lives = (demoPage ? baseLives : withPerformance(baseLives, live => byLiveDate.get(live.date) ?? [])).map(live => {
     const tagged = byLiveDate.get(live.date) ?? []
-    return { ...live, clips: tagged.slice(0, 60), clipCount: tagged.length }
+    return { ...live, clips: tagged.slice(0, 30), clipCount: tagged.length }
   })
   // Clipper de volta de um levantamento: "enviado" abre o pop-up de parabéns; os outros avisos abrem as definições.
   const withdrawn = clipperData && premios === 'enviado'

@@ -129,10 +129,10 @@ test('Token renewal persists rotated credentials and rejects identity substituti
 
 test('Scheduler skips old public accounts, resumes imports and only refreshes accounts with due videos', async () => {
   const inserted = [];
-  const now = Date.parse('2026-12-29T12:15:00Z');
-  const official = id => ({ id, provider_user_id: id, last_discovered_at: new Date(now).toISOString() });
+  const now = Date.parse('2026-12-29T12:30:00Z');
+  const official = id => ({ id, clipper_profile_id: 'profile', provider_user_id: id, last_discovered_at: new Date(now).toISOString() });
   const rows = [
-    { id: 'legacy', provider_user_id: 'public:1' },
+    { id: 'legacy', clipper_profile_id: 'profile', provider_user_id: 'public:1' },
     { id: 'apify', provider_user_id: 'apify:2' },
     { id: 'mock', provider_user_id: 'mock-3' },
     { ...official('official'), discovery_cursor: '1000' }, official('idle'), official('queued'), official('failed'),
@@ -153,7 +153,7 @@ test('Scheduler skips old public accounts, resumes imports and only refreshes ac
   });
   assert.equal((await queue.scheduleJobs(now)).enqueued, 2);
   assert.deepEqual(inserted.map(x => [x.social_account_id, x.kind]), [['official', 'discover'], ['official', 'refresh']]);
-  // Entre as marcas dos 15 minutos só se procuram clips novos.
+  // Entre as marcas dos 30 minutos só se procuram clips novos.
   inserted.length = 0;
   assert.equal((await queue.scheduleJobs(now + 5 * 60_000)).enqueued, 1);
   assert.deepEqual(inserted.map(x => x.kind), ['discover']);
@@ -252,12 +252,16 @@ test('Discovery writes in bulk, only changed videos, and walks the whole catalog
   // Só o que mudou (views) ou voltou a ficar público; o resto leva apenas a hora da leitura.
   assert.deepEqual(videos[0].payload.map(v => [v.id, v.latest_views, v.is_deleted, v.caption]), [['row-v3', 99, false, 'c'], ['row-v5', 10, false, 'c']]);
   assert.deepEqual(Object.keys(videos[1].payload), ['metrics_updated_at']); assert.equal(videos[1].ids().length, 58);
-  assert.deepEqual(writes.filter(w => w.table === 'video_metrics').flatMap(w => w.payload.map(r => r.video_id)), ['row-v3']);
+  // O histórico só leva pontos novos nas leituras completas.
+  const history = () => writes.filter(w => w.table === 'video_metrics').flatMap(w => w.payload.map(r => r.video_id));
+  assert.deepEqual(history(), []);
 
   // Passadas mais de 6 horas, ou na primeira importação, percorre o catálogo todo.
   for (const last of [new Date(Date.now() - 7 * 3_600_000).toISOString(), null]) {
     account.discovery_cursor = null; account.last_discovered_at = last;
+    writes = [];
     await sync.syncAccount('account');
+    assert.deepEqual(history(), ['row-v3']);
     assert.equal(account.discovery_cursor, '7'); assert.equal(account.last_discovered_at, last);
   }
   // Uma vez por bloco de 6 horas, nunca duas.

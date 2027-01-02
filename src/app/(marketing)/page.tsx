@@ -18,7 +18,7 @@ import { Container } from '@/components/ui/container'
 import { cn } from '@/lib/utils'
 
 /** As competições em andamento são reais: a página volta a ser gerada de 5 em 5 minutos. */
-export const revalidate = 300
+export const revalidate = 900
 
 export default function LandingPage() {
   return (

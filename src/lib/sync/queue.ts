@@ -8,8 +8,11 @@ import { isMockMode } from '@/lib/providers/registry'
 
 const MAX_ATTEMPTS = 5
 
-/** De quanto em quanto tempo se procura clips novos em cada conta. */
-const DISCOVER_EVERY_MINUTES = 10
+/**
+ * De quanto em quanto tempo se procura clips novos em cada conta: na prática 30 minutos. O agendador corre de 5 em 5
+ * e a hora da última leitura é a do fim do trabalho, por isso a margem de 5 minutos.
+ */
+const DISCOVER_EVERY_MINUTES = 25
 
 /** Depois disto não se começa outra conta: a função tem 300 s para acabar tudo. */
 const BATCH_BUDGET_MS = 180_000
@@ -143,6 +146,18 @@ export type ScheduleReport = { accounts: number; enqueued: number }
  */
 export async function scheduleJobs(now = Date.now()): Promise<ScheduleReport> {
   const admin = createAdminClient()
+  const refreshTurn = new Date(now).getUTCMinutes() % 30 < 5
+
+  // Primeiro as contas que já estão na altura: quase sempre não há nenhuma e acaba-se numa só leitura.
+  let dueAccounts = admin
+    .from('social_accounts')
+    .select('id, clipper_profile_id, provider_user_id, discovery_cursor, last_discovered_at')
+    .eq('status', 'connected')
+  if (!refreshTurn) dueAccounts = dueAccounts.or(['discovery_cursor.not.is.null', 'last_discovered_at.is.null',
+    `last_discovered_at.lte.${new Date(now - DISCOVER_EVERY_MINUTES * 60_000).toISOString()}`].join(','))
+  const { data: candidates, error: candidatesError } = await dueAccounts
+  if (candidatesError) throw candidatesError
+  if (!candidates || candidates.length === 0) return { accounts: 0, enqueued: 0 }
 
   const { data: activeBoards } = await admin
     .from('leaderboards')
@@ -160,16 +175,9 @@ export async function scheduleJobs(now = Date.now()): Promise<ScheduleReport> {
       activeBoards.map((b) => b.id),
     )
 
-  const profileIds = [...new Set((participants ?? []).map((p) => p.clipper_profile_id))]
-  if (profileIds.length === 0) return { accounts: 0, enqueued: 0 }
-
-  const { data: accounts } = await admin
-    .from('social_accounts')
-    .select('id, provider_user_id, discovery_cursor, last_discovered_at')
-    .eq('status', 'connected')
-    .in('clipper_profile_id', profileIds)
-
-  if (!accounts || accounts.length === 0) return { accounts: 0, enqueued: 0 }
+  const profileIds = new Set((participants ?? []).map((p) => p.clipper_profile_id))
+  const accounts = candidates.filter((account) => profileIds.has(account.clipper_profile_id))
+  if (accounts.length === 0) return { accounts: 0, enqueued: 0 }
 
   const eligible = accounts.filter((account) => !/^(public|apify):/.test(account.provider_user_id)
     && account.provider_user_id.startsWith('mock-') === isMockMode())
@@ -187,7 +195,7 @@ export async function scheduleJobs(now = Date.now()): Promise<ScheduleReport> {
   const ready = eligible.filter((account) => !failed.has(account.id))
   if (ready.length === 0) return { accounts: accounts.length, enqueued: 0 }
 
-  // Descoberta de clips novos: de 10 em 10 minutos (o agendador corre de 5 em 5).
+  // Descoberta de clips novos: de 30 em 30 minutos (o agendador corre de 5 em 5).
   const wanted: { social_account_id: string; kind: SyncJobKind; priority: number }[] = ready
     .filter((account) => {
       const last = account.last_discovered_at ? new Date(account.last_discovered_at).getTime() : 0
@@ -195,9 +203,9 @@ export async function scheduleJobs(now = Date.now()): Promise<ScheduleReport> {
     })
     .map((account) => ({ social_account_id: account.id, kind: 'discover', priority: 50 }))
 
-  // Atualização de métricas: de 15 em 15 minutos, e só nas contas com vídeos
+  // Atualização de métricas: de 30 em 30 minutos, e só nas contas com vídeos
   // por atualizar. O que não couber nas 1000 linhas fica para a volta seguinte.
-  if (new Date(now).getUTCMinutes() % 15 < 5) {
+  if (refreshTurn) {
     const { data: due, error: dueError } = await admin.from('videos').select('social_account_id')
       .in('social_account_id', ready.map((account) => account.id)).eq('is_deleted', false)
       .or(dueVideosFilter(now))

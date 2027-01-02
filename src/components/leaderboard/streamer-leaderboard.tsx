@@ -622,7 +622,7 @@ export function StreamerLeaderboard({ leaderboard: serverLb, datasets, creator, 
   const demoPage = sandbox && lb.slug === SANDBOX_SLUG
 
   return <div className={styles.page} data-product-page data-embedded={embedded || !signedIn || undefined}>
-    {!demo && <AutoRefresh seconds={300} />}
+    {!demo && <AutoRefresh seconds={600} />}
 
     <header className={styles.header}>
       <div className={styles.headerInner}>

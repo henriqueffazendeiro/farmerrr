@@ -3,9 +3,9 @@ import { loadClipperDetails, loadClipperVideos } from '@/lib/leaderboards/clippe
 
 // Rota GET (e não server action) para os pedidos correrem em paralelo
 // e poderem ser feitos antecipadamente quando o rato passa por cima de um clipper.
-/** Páginas públicas: três minutos na cache da Vercel (sem correr a função) e 30 s no browser. */
+/** Páginas públicas: cinco minutos na cache da Vercel (sem correr a função) e 30 s no browser. */
 const reply = <T extends { shared: boolean }>({ shared, ...body }: T, fresh: boolean) => NextResponse.json(body, { headers: fresh ? { 'Cache-Control': 'private, no-store' } : {
-  'Cache-Control': 'private, max-age=30', ...(shared ? { 'Vercel-CDN-Cache-Control': 'public, s-maxage=180' } : {}) } })
+  'Cache-Control': 'private, max-age=30', ...(shared ? { 'Vercel-CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=300' } : {}) } })
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string; participantId: string }> }) {
   const { slug, participantId } = await params

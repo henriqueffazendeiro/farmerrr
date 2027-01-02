@@ -153,6 +153,8 @@ async function updateMetrics(
   admin: Admin,
   known: Map<string, KnownVideo>,
   incoming: ProviderVideo[],
+  /** Guardar também um ponto no histórico (video_metrics, para gráficos futuros): só nas leituras completas, de 6 em 6 horas. */
+  keepHistory: boolean,
 ): Promise<number> {
   const now = new Date().toISOString()
   const changed: (KnownVideo & { metrics_updated_at: string })[] = []
@@ -196,7 +198,7 @@ async function updateMetrics(
   }
 
   // O histórico só precisa de um ponto quando os números mudam.
-  await recordMetrics(admin, measured)
+  if (keepHistory) await recordMetrics(admin, measured)
   return changed.length + unchanged.length
 }
 
@@ -292,7 +294,7 @@ async function discover(
   const fresh = collected.filter((v) => !known.has(v.providerVideoId))
 
   const newIds = await insertNewVideos(admin, account, fresh)
-  const refreshed = await updateMetrics(admin, known, collected)
+  const refreshed = await updateMetrics(admin, known, collected, fullPass)
 
   // Já se chegou a clips conhecidos: o resto do catálogo fica para a próxima
   // leitura completa, em vez de recomeçar a cada procura de clips novos.
@@ -331,7 +333,7 @@ async function refreshMetrics(
       batch.map((v) => v.provider_video_id),
     )
 
-    refreshed += await updateMetrics(admin, known, returned)
+    refreshed += await updateMetrics(admin, known, returned, false)
 
     // O que a API já não devolve deixou de estar público: sai da contagem,
     // mas o histórico fica.
